@@ -42,4 +42,8 @@ export const importResponse = z.object({
   missed: z.array(z.object({ text: z.string(), placed: z.boolean() })).default([]),
   // How the source PDF showed its header links, when it named them ("LinkedIn") instead of printing the address.
   linkStyle: resumeLayoutSchema.shape.links,
+  // resume, or what the file looked like instead; the client warns before using anything else as a resume.
+  documentType: z.enum(["resume", "cover_letter", "other"]).default("resume"),
+  // The text of a file that isn't a resume, so the client can offer to write a resume from it.
+  sourceText: z.string().optional(),
 });

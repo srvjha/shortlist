@@ -16510,12 +16510,25 @@
                             "icon-and-name",
                             "link"
                           ]
+                        },
+                        "documentType": {
+                          "default": "resume",
+                          "type": "string",
+                          "enum": [
+                            "resume",
+                            "cover_letter",
+                            "other"
+                          ]
+                        },
+                        "sourceText": {
+                          "type": "string"
                         }
                       },
                       "required": [
                         "content",
                         "aiRunId",
-                        "missed"
+                        "missed",
+                        "documentType"
                       ],
                       "additionalProperties": false
                     }
@@ -17566,12 +17579,25 @@
                             "icon-and-name",
                             "link"
                           ]
+                        },
+                        "documentType": {
+                          "default": "resume",
+                          "type": "string",
+                          "enum": [
+                            "resume",
+                            "cover_letter",
+                            "other"
+                          ]
+                        },
+                        "sourceText": {
+                          "type": "string"
                         }
                       },
                       "required": [
                         "content",
                         "aiRunId",
-                        "missed"
+                        "missed",
+                        "documentType"
                       ],
                       "additionalProperties": false
                     }

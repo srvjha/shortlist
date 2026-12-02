@@ -40,10 +40,14 @@ Rules:
 - A project's "Tech Stack:" or "Technologies:" line goes in technologies, not in bullets.
 - Link labels are short names like "LinkedIn", "GitHub" or "Portfolio", never the URL itself.
 - Keep the source's section order and titles.
-- Fill every field; use null or [] when something doesn't apply.`;
+- Fill every field; use null or [] when something doesn't apply.
+- Set documentType to what the source really is. When it isn't a resume, still extract what you can.`;
 
 // A failed rule-based read never blocks an import; the AI's result is returned as it is.
-async function checkCoverage(content: ResumeContent, pdf: Uint8Array | undefined) {
+async function checkCoverage(
+  content: ResumeContent,
+  pdf: Uint8Array | undefined,
+): Promise<{ content: ResumeContent; missed: { text: string; placed: boolean }[]; text?: string }> {
   if (!pdf) return { content, missed: [] };
   try {
     const { items, pageWidth, pageHeight } = await inWorker<Awaited<ReturnType<typeof extractTextItems>>>(
@@ -51,11 +55,39 @@ async function checkCoverage(content: ResumeContent, pdf: Uint8Array | undefined
       "extractTextItems",
       pdf,
     );
-    return restoreMissedLines(content, parseItems(items, { width: pageWidth, height: pageHeight }));
+    return {
+      ...restoreMissedLines(content, parseItems(items, { width: pageWidth, height: pageHeight })),
+      text: pdfText(items),
+    };
   } catch (err) {
     logger.warn({ err }, "Coverage check failed");
     return { content, missed: [] };
   }
+}
+
+// The same extraction, plus what the file is, so a cover letter or job post picked by mistake is caught before it
+// becomes a resume. The import still runs; the client warns and lets the user carry on.
+const importSchema = extractionSchema.extend({
+  documentType: z
+    .enum(["resume", "cover_letter", "other"])
+    .describe(
+      "What the source is: resume (a CV listing experience, education or skills), cover_letter (a letter to an employer), or other (a job description, offer letter, anything else)",
+    ),
+});
+
+// What a non-resume said, for writing a resume from it. Notes for a draft are capped at 20,000 characters.
+const NOTES_MAX = 20_000;
+
+// A PDF's words in reading order, one line per row of text.
+function pdfText(items: { text: string; y: number; page: number }[]) {
+  let out = "";
+  let last: { y: number; page: number } | undefined;
+  for (const item of items) {
+    if (last) out += last.page !== item.page || Math.abs(last.y - item.y) > 2 ? "\n" : " ";
+    out += item.text;
+    last = item;
+  }
+  return out.replace(/ +/g, " ").trim();
 }
 
 const texLabel = "LaTeX source (ignore formatting commands, extract the content)";
@@ -70,6 +102,7 @@ export async function createImport(
   let pdf: Uint8Array | undefined;
   let hidden: { text: string; url: string }[] = [];
   let boldPhrases: string[] = [];
+  let sourceText: string | undefined;
 
   if ("uploadId" in input) {
     const { upload, body } = await readUpload(userId, input.uploadId);
@@ -108,11 +141,13 @@ export async function createImport(
           `Import works on files up to ${MAX_IMPORT_TEXT.toLocaleString("en-IN")} characters. This one is longer.`,
         );
       prompt = `Extract this resume from its ${label}:\n\n<resume>\n${text}\n</resume>`;
+      sourceText = text;
     }
   } else if ("texSource" in input) {
     prompt = `Extract this resume from its ${texLabel}:\n\n<resume>\n${input.texSource}\n</resume>`;
   } else {
     prompt = `Extract this resume:\n\n<resume>\n${input.text}\n</resume>`;
+    sourceText = input.text;
   }
 
   const { data, runId } = await generateStructured({
@@ -120,11 +155,12 @@ export async function createImport(
     step: "import",
     quota: "import",
     tier: "fast",
-    schema: extractionSchema,
+    schema: importSchema,
     system,
     prompt,
     files,
   });
+  const { documentType } = data;
   const extracted = applyBold(placeLinks(normalizeExtraction(data), hidden), boldPhrases);
   // The model sometimes skips an email or phone that sits only behind an icon.
   const behind = (scheme: string) => {
@@ -138,13 +174,25 @@ export async function createImport(
   const email = behind("mailto:");
   if (!extracted.basics.email && z.email().safeParse(email).success) extracted.basics.email = email;
   extracted.basics.phone ||= behind("tel:")?.slice(0, 30) || undefined;
-  const { content, missed } = await checkCoverage(extracted, pdf);
-  track(userId, "resume_imported", { from: "uploadId" in input ? "file" : "text", missed_lines: missed.length });
+  const { content, missed, text: pdfWords } = await checkCoverage(extracted, pdf);
+  track(userId, "resume_imported", {
+    from: "uploadId" in input ? "file" : "text",
+    missed_lines: missed.length,
+    document_type: documentType,
+  });
   const linkStyle = linkStyleOf(
     hidden,
     content.basics.links.map((link) => link.url),
   );
-  return { content, aiRunId: runId, missed, ...(linkStyle && { linkStyle }) };
+  const notResume = documentType !== "resume" && (sourceText ?? pdfWords);
+  return {
+    content,
+    aiRunId: runId,
+    missed,
+    documentType,
+    ...(linkStyle && { linkStyle }),
+    ...(notResume && { sourceText: notResume.slice(0, NOTES_MAX) }),
+  };
 }
 
 const draftSystem = `You write a resume from a person's own rough notes, as structured JSON.

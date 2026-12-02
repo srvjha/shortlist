@@ -4864,6 +4864,12 @@ export interface paths {
                                 }[];
                                 /** @enum {string} */
                                 linkStyle?: "icon-and-link" | "icon-and-name" | "link";
+                                /**
+                                 * @default resume
+                                 * @enum {string}
+                                 */
+                                documentType: "resume" | "cover_letter" | "other";
+                                sourceText?: string;
                             };
                         };
                     };
@@ -5174,6 +5180,12 @@ export interface paths {
                                 }[];
                                 /** @enum {string} */
                                 linkStyle?: "icon-and-link" | "icon-and-name" | "link";
+                                /**
+                                 * @default resume
+                                 * @enum {string}
+                                 */
+                                documentType: "resume" | "cover_letter" | "other";
+                                sourceText?: string;
                             };
                         };
                     };
