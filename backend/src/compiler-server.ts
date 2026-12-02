@@ -9,6 +9,7 @@ const maxBytes = 1_000_000;
 const compile = createTectonic({
   bin: process.env.TECTONIC_BIN ?? "tectonic",
   onlyCached: process.env.TECTONIC_ONLY_CACHED === "true",
+  bundle: process.env.TECTONIC_BUNDLE || undefined,
   timeoutMs: Number(process.env.COMPILE_TIMEOUT_MS ?? 20_000),
   concurrency: Number(process.env.COMPILE_CONCURRENCY ?? 2),
 });

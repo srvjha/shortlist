@@ -57,9 +57,11 @@ COPY --from=build /app/dist/templates ./dist/templates
 RUN --mount=type=cache,id=tectonic-downloads,target=/tmp/tex-downloads \
   XDG_CACHE_HOME=/tmp/tex-downloads node dist/scripts/warm-tectonic.js \
   && mkdir -p /opt/tex-cache && cp -a /tmp/tex-downloads/. /opt/tex-cache/ \
-  && chmod -R a+rX /opt/tex-cache
+  && chmod -R a+rX /opt/tex-cache \
+  && set -- /opt/tex-cache/tectonic/bundles/data/*/ && [ $# -eq 1 ] \
+  && basename "$1" > "$1/SHA256SUM" && ln -s "$1" /opt/tex-bundle
 COPY --from=build /app/dist ./dist
-ENV TECTONIC_ONLY_CACHED=true PORT=4100
+ENV TECTONIC_ONLY_CACHED=true TECTONIC_BUNDLE=/opt/tex-bundle PORT=4100
 USER node
 EXPOSE 4100
 CMD ["node", "dist/compiler-server.js"]

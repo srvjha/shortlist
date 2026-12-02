@@ -9,7 +9,15 @@ const maxLogChars = 1_000_000;
 const maxPdfBytes = 10_000_000;
 
 export type CompileError = { line: number | null; message: string; hint?: string };
-export type TectonicOptions = { bin: string; onlyCached: boolean; timeoutMs: number; concurrency: number };
+export type TectonicOptions = {
+  bin: string;
+  onlyCached: boolean;
+  timeoutMs: number;
+  concurrency: number;
+  // A local bundle folder. Tectonic then never tries the network, which offline waits about 5 s per compile
+  // even with --only-cached.
+  bundle?: string | undefined;
+};
 export type TectonicResult = { ok: true; pdf: Buffer } | { ok: false; errors: CompileError[] };
 
 // pdfTeX-only lines common in Overleaf templates (e.g. Jake's) that break under XeTeX.
@@ -78,7 +86,7 @@ export function createTectonic(options: TectonicOptions) {
       "--untrusted",
       "--chatter",
       "minimal",
-      ...(options.onlyCached ? ["--only-cached"] : []),
+      ...(options.bundle ? ["--bundle", options.bundle] : options.onlyCached ? ["--only-cached"] : []),
       ...(rerun ? [] : ["--reruns", "0"]),
       "main.tex",
     ];
