@@ -3,6 +3,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import {
   CodeIcon,
   FilePlusIcon,
+  FileWarningIcon,
   SparklesIcon,
   EyeOffIcon,
   FileUpIcon,
@@ -38,13 +39,7 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import {
-  ApiError,
-  api,
-  errorMessage,
-  toApiError,
-  unwrap,
-} from '@/lib/api/client'
+import { ApiError, api, errorMessage, unwrap } from '@/lib/api/client'
 import {
   customTemplatesQuery,
   profileQuery,
@@ -57,20 +52,14 @@ import type {
   ResumeDetail,
 } from '@/lib/api/types'
 import { usePdfPreview } from '@/hooks/use-pdf-preview'
-import { apiUrl } from '@/lib/env'
 import { recommendTemplate } from '@/lib/recommend-template'
-import { rememberApiError } from '@/lib/report'
+import { FILE_UNREADABLE, copyPickedFile, uploadFile } from '@/lib/upload'
 import { track } from '@/lib/analytics'
 import type { TemplateRecommendation } from '@/lib/recommend-template'
 import { site } from '@/lib/site'
 import { blankLatex, templateCatalog } from '@/lib/templates'
 import type { TemplateId } from '@/lib/templates'
 import { cn } from '@/lib/utils'
-
-const FILE_UNREADABLE =
-  "We couldn't open this file. If it's in iCloud or Google Drive, download it to your computer first, then choose it again."
-const UPLOAD_UNSENT =
-  "Your file couldn't be sent. Choose it again, or paste the text instead. If it keeps failing, check your connection."
 
 const searchSchema = z.object({
   template: z.string().optional(),
@@ -151,6 +140,7 @@ function NewResumePage() {
   const [pastedText, setPastedText] = useState('')
   const [role, setRole] = useState('')
   const [notes, setNotes] = useState('')
+  const [notResume, setNotResume] = useState<ImportResult | null>(null)
   // Optional: a job post, its link, or just a role. The editor then opens ready to tailor to it.
   const [job, setJob] = useState('')
   const { data: usage } = useQuery(usageQuery)
@@ -206,38 +196,10 @@ function NewResumePage() {
   const templateName =
     templateCatalog.find((t) => t.id === templateId)?.name ?? 'Developer'
 
-  async function importContent(): Promise<{
-    content: ResumeContent
-    missed: Missed
-    linkStyle?: ResumeDetail['layout']['links']
-  }> {
+  async function importContent(): Promise<ImportResult> {
     if (file) {
-      const form = new FormData()
-      form.append('file', file)
-      const response = await fetch(`${apiUrl}/v1/uploads`, {
-        method: 'POST',
-        body: form,
-        credentials: 'include',
-      }).catch(() => {
-        rememberApiError({
-          message: UPLOAD_UNSENT,
-          code: 'UPLOAD_UNSENT',
-          status: 0,
-          path: '/v1/uploads',
-        })
-        throw new ApiError(0, 'UPLOAD_UNSENT', UPLOAD_UNSENT)
-      })
-      // A proxy in front of the API can answer 413 with an HTML page, so the body may not be JSON.
-      if (!response.ok)
-        throw toApiError(
-          response,
-          await response.json().catch(() => undefined),
-          'Upload failed. Try again.',
-        )
-      const body = await response.json()
-      return unwrap(
-        api.POST('/v1/imports', { body: { uploadId: body.data.id } }),
-      )
+      const uploadId = await uploadFile(file)
+      return unwrap(api.POST('/v1/imports', { body: { uploadId } }))
     }
     if (source === 'ai') {
       const draft = await unwrap(
@@ -250,20 +212,31 @@ function NewResumePage() {
     return unwrap(api.POST('/v1/imports', { body: { text: pastedText } }))
   }
 
+  function applyImport({
+    content,
+    missed: skipped,
+    linkStyle: style,
+  }: ImportResult) {
+    setImported(content)
+    // A template picked before arriving here (from the templates page) is kept.
+    if (!search.template) {
+      const recommended = recommendTemplate(content)
+      setTemplateId(recommended.templateId)
+      setRecommendation(recommended)
+    }
+    setMissed(skipped)
+    setLinkStyle(style)
+    setChoosingTemplate(false)
+    if (!title && content.basics.name) setTitle(content.basics.name)
+  }
+
   const read = useMutation({
     mutationFn: importContent,
-    onSuccess: ({ content, missed: skipped, linkStyle: style }) => {
-      setImported(content)
-      // A template picked before arriving here (from the templates page) is kept.
-      if (!search.template) {
-        const recommended = recommendTemplate(content)
-        setTemplateId(recommended.templateId)
-        setRecommendation(recommended)
-      }
-      setMissed(skipped)
-      setLinkStyle(style)
-      setChoosingTemplate(false)
-      if (!title && content.basics.name) setTitle(content.basics.name)
+    // A cover letter or other document picked by mistake waits for the user's choice instead of becoming a resume.
+    onSuccess: (result) => {
+      if (result.documentType && result.documentType !== 'resume')
+        setNotResume(result)
+      else applyImport(result)
     },
     onError: (error) => {
       toast.error(
@@ -391,19 +364,14 @@ function NewResumePage() {
       )
       return
     }
-    // Chrome uploads a picked file from disk at send time, and fails with no response if it was saved,
-    // moved or is only in iCloud or Google Drive. A copy taken now can always be sent.
-    let next: File
-    try {
-      next = new File([await picked.arrayBuffer()], picked.name, {
-        type: picked.type,
-      })
-    } catch {
+    const next = await copyPickedFile(picked)
+    if (!next) {
       toast.error(FILE_UNREADABLE)
       return
     }
     setFile(next)
     setImported(null)
+    setNotResume(null)
     setFileTex('')
     if (/\.tex$/i.test(next.name)) void next.text().then(setFileTex)
     if (!title) setTitle(next.name.replace(/\.[^.]+$/, ''))
@@ -584,7 +552,11 @@ function NewResumePage() {
                 <ToggleGroup
                   type="single"
                   value={source}
-                  onValueChange={(value) => value && setSource(value as Source)}
+                  onValueChange={(value) => {
+                    if (!value) return
+                    setSource(value as Source)
+                    setNotResume(null)
+                  }}
                   className="grid w-full auto-rows-fr grid-cols-2 gap-3 @xl:grid-cols-3 @2xl:grid-cols-5"
                   aria-label="Start from"
                 >
@@ -756,6 +728,7 @@ function NewResumePage() {
                           onChange={(event) => {
                             setPastedText(event.target.value)
                             setImported(null)
+                            setNotResume(null)
                           }}
                         />
                       </Field>
@@ -888,8 +861,71 @@ function NewResumePage() {
                 </Field>
               )}
 
+              {notResume && (
+                <Alert>
+                  <FileWarningIcon />
+                  <AlertTitle>
+                    {notResume.documentType === 'cover_letter'
+                      ? 'This looks like a cover letter, not a resume'
+                      : "This doesn't look like a resume"}
+                  </AlertTitle>
+                  <AlertDescription>
+                    <p>
+                      {notResume.documentType === 'cover_letter' &&
+                      notResume.sourceText
+                        ? 'Choose your resume instead, or let the AI write a resume from what your letter says. You can also import it as it is.'
+                        : 'Choose your resume instead, or import this file as it is.'}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          setNotResume(null)
+                          setFile(null)
+                          setPastedText('')
+                          fileInput.current?.click()
+                        }}
+                      >
+                        Choose another file
+                      </Button>
+                      {notResume.documentType === 'cover_letter' &&
+                        notResume.sourceText && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setNotes(notResume.sourceText ?? '')
+                              setSource('ai')
+                              setNotResume(null)
+                            }}
+                          >
+                            Write a resume from it
+                          </Button>
+                        )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          applyImport(notResume)
+                          setNotResume(null)
+                        }}
+                      >
+                        Import anyway
+                      </Button>
+                    </div>
+                  </AlertDescription>
+                </Alert>
+              )}
+
               <div className="flex flex-wrap items-center gap-3 border-t pt-6">
-                <Button type="submit" size="lg" disabled={!canSubmit || busy}>
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={!canSubmit || busy || Boolean(notResume)}
+                >
                   {busy && <Spinner data-icon="inline-start" />}
                   {readsFirst
                     ? read.isPending
@@ -928,6 +964,14 @@ function NewResumePage() {
 }
 
 type Missed = { text: string; placed: boolean }[]
+
+type ImportResult = {
+  content: ResumeContent
+  missed: Missed
+  linkStyle?: ResumeDetail['layout']['links']
+  documentType?: 'resume' | 'cover_letter' | 'other'
+  sourceText?: string
+}
 
 // After an import, the lines the AI skipped: placed ones are hidden bullets, the rest need adding by hand.
 function MissedLines({ missed }: { missed: Missed }) {
