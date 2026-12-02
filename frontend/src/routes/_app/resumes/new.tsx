@@ -59,12 +59,18 @@ import type {
 import { usePdfPreview } from '@/hooks/use-pdf-preview'
 import { apiUrl } from '@/lib/env'
 import { recommendTemplate } from '@/lib/recommend-template'
+import { rememberApiError } from '@/lib/report'
 import { track } from '@/lib/analytics'
 import type { TemplateRecommendation } from '@/lib/recommend-template'
 import { site } from '@/lib/site'
 import { blankLatex, templateCatalog } from '@/lib/templates'
 import type { TemplateId } from '@/lib/templates'
 import { cn } from '@/lib/utils'
+
+const FILE_UNREADABLE =
+  "We couldn't open this file. If it's in iCloud or Google Drive, download it to your computer first, then choose it again."
+const UPLOAD_UNSENT =
+  "Your file couldn't be sent. Choose it again, or paste the text instead. If it keeps failing, check your connection."
 
 const searchSchema = z.object({
   template: z.string().optional(),
@@ -212,6 +218,14 @@ function NewResumePage() {
         method: 'POST',
         body: form,
         credentials: 'include',
+      }).catch(() => {
+        rememberApiError({
+          message: UPLOAD_UNSENT,
+          code: 'UPLOAD_UNSENT',
+          status: 0,
+          path: '/v1/uploads',
+        })
+        throw new ApiError(0, 'UPLOAD_UNSENT', UPLOAD_UNSENT)
       })
       // A proxy in front of the API can answer 413 with an HTML page, so the body may not be JSON.
       if (!response.ok)
@@ -369,12 +383,23 @@ function NewResumePage() {
     (source === 'upload' && !makesCodeResume) || source === 'ai'
   const busy = create.isPending || read.isPending
 
-  function pickFile(next: File | undefined) {
-    if (!next) return
-    if (next.size > 5 * 1024 * 1024) {
+  async function pickFile(picked: File | undefined) {
+    if (!picked) return
+    if (picked.size > 5 * 1024 * 1024) {
       toast.error(
         'That file is over 5 MB. Export a smaller PDF or paste the text instead.',
       )
+      return
+    }
+    // Chrome uploads a picked file from disk at send time, and fails with no response if it was saved,
+    // moved or is only in iCloud or Google Drive. A copy taken now can always be sent.
+    let next: File
+    try {
+      next = new File([await picked.arrayBuffer()], picked.name, {
+        type: picked.type,
+      })
+    } catch {
+      toast.error(FILE_UNREADABLE)
       return
     }
     setFile(next)
