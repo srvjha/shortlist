@@ -1,6 +1,9 @@
 import type { PostHog } from 'posthog-js'
 
-const key = import.meta.env.VITE_POSTHOG_KEY as string | undefined
+// Only production builds send, so local testing stays out of the real numbers.
+const key = import.meta.env.PROD
+  ? (import.meta.env.VITE_POSTHOG_KEY as string | undefined)
+  : undefined
 
 let client: Promise<PostHog> | undefined
 
