@@ -35,10 +35,18 @@ export function renderSb2nov(input: ResumeContent, layout?: ResumeLayout) {
 ${sharedMacros}
 % The shared macros pull space back between roles, which assumes the default item spacing that this layout removes.
 \renewcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}, itemsep=5pt]}
+% Contacts sit beside the name as one line when they fit, exactly as before; a longer line (a full street
+% address) wraps in the space the left column (as wide as the name or headline) leaves, so it never runs off the page.
+\newlength\contactroom \newlength\contactleft \newsavebox\contactbox
+\newcommand{\contactcell}[1]{\sbox\contactbox{#1}%
+  \ifdim\wd\contactbox>\contactroom\parbox[t]{\contactroom}{\raggedleft #1}\else\usebox\contactbox\fi}
 \begin{document}
+\settowidth\contactroom{\textbf{\LARGE ${tex(basics.name)}}}\settowidth\contactleft{${basics.headline ? tex(basics.headline) : ""}}%
+\ifdim\contactleft>\contactroom\setlength\contactroom{\contactleft}\fi
+\setlength\contactroom{\dimexpr\textwidth-\contactroom-1.5em\relax}%
 \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
-  \textbf{\LARGE ${tex(basics.name)}} & ${contacts.slice(0, 2).join(" $|$ ")} \\${gap ? `[${gap}pt]` : ""}
-  ${basics.headline ? tex(basics.headline) : ""} & ${contacts.slice(2).join(" $|$ ")} \\
+  \textbf{\LARGE ${tex(basics.name)}} & \contactcell{${contacts.slice(0, 2).join(" $|$ ")}} \\${gap ? `[${gap}pt]` : ""}
+  ${basics.headline ? tex(basics.headline) : ""} & \contactcell{${contacts.slice(2).join(" $|$ ")}} \\
 \end{tabular*}
 
 ${renderSections(sections)}

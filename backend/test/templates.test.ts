@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createTectonic } from "../src/lib/latex/tectonic.js";
+import { extractTextItems } from "../src/modules/ats/parser/extract.js";
 import { resumeContentSchema } from "../src/schemas/resume-content.js";
 import { templates } from "../src/templates/index.js";
 import { sampleResume } from "../src/templates/sample.js";
@@ -161,21 +162,37 @@ describe("contact link styles", () => {
 // sha256 of each template's sample render before layouts existed. The default layout must not change a byte;
 // if the sample or a template changes on purpose, update the hash.
 const beforeLayouts: Record<string, string> = {
-  developer: "e9b18fa1bc63fa21c6e081c6e572fda9f48bce22313062cf0ac282082642a4c2",
-  jake: "2c03fb4f439b9f3097c45be13542288d03ccb10f2360b02eac240c8ad00449ad",
-  modern: "aa7f5595542b834eca6e2570ce8ec707f0af5d10290d028ed3fd98c076e743c7",
-  sb2nov: "c6d4ae634f41bd395d0106a81d7cd242198e232c849653d8155034f4e6bd0528",
-  "ml-research": "24526965ad855c92644461488659b91b3c079a90a86e7e38c5b3cc303b1607e4",
-  "data-analyst": "dc486274b91f6dbd2eee3a645ef0b84f10b11a5a54f0bb030c8979bfc1aed078",
-  "product-manager": "68fd096b28bcd23de44a00ea6e6583315ff5b0a5eea50196c74253764c759b38",
-  designer: "413f3bd51ab1ada960469d91aa9b982579a8dc716165fabf46ad68e6f24ebf1a",
-  campus: "bf680b9c8494c2946843a137e25743198389c3a9c532256650c8f3d70b78658b",
-  banking: "73a22719b1ba1ee35862e97943e50b35c43971c9ba183f027655b66bed8ed1a0",
-  finance: "db8b4d50932966fb847b28936210df2073f1ff9b16aab745500b80c851b3c452",
-  consulting: "0b001f778617274761e389c687969ccfd97c3730cd270260c690634e6c834d54",
-  marketing: "ae956a440047c0b7948a1ba48f1d1679385e5ab7775a3cbe6257c7b22df92cc4",
-  executive: "0df214f4a70739c7aa24f4a43c12376e116a4ce770fd769d61218f07e5c8c7e4",
+  developer: "5790e9ec0c36799cb853033b0ab5005ee427eb7d4ed25de197e8f5669b490e64",
+  jake: "b52e05d0bb127bbcc1b05dd511fbd3a128a7f7a0e879c950c8d3a4bad9cd2fae",
+  modern: "e70999720fc07832922dc19130b4301029cf64e2a2f538bccf2ef8dab11bcdd7",
+  sb2nov: "1a6d325e1b8e0ee9c105ca90d832ca5313206abe53911e95ff8a946bc0d6d122",
+  "ml-research": "db24c8aa6c1cab8e6ddcb5407174fcd8755950bc33b0afadde644f37dc5368fd",
+  "data-analyst": "c5cdc0c760b3e9e9f9c06d1cd59510122fe90a10892eb16a77bfa8d0718563bf",
+  "product-manager": "45e6409a5b1d2719a72a27e0d3e0e468b361974fd9ce358c997ec68d97ebab03",
+  designer: "42c9c1a3afed772f9969d516ef7f31536801058ab0db09231bae249144524e1c",
+  campus: "f4056d6ca2b566fb4889f6ea157f689652c44d9100dccee06d3e8694236235a3",
+  banking: "4a4550945edfd4ebc749668f3008349776a893b76d6c77ad6f31296f1d6c18a6",
+  finance: "2ebbf4863078bdb069b611e0d97014b9b8f9787ecbca4989de133ce7b2da2c53",
+  consulting: "139ab193cba6387b20cc23ac43d74e1985a6c5f87daeb72780dd0dab8c0fa4a4",
+  marketing: "03dad8cbf72d413709fd2d4970cca2e18cac3d86dfd66dcf331b4a5204253620",
+  executive: "053e9bedc80f2d66d4561d69f4858a1fbffbc5f614c9d339700ff261469a41a7",
 };
+
+describe.skipIf(!hasTectonic)("long header", () => {
+  // A company's details imported as a resume once ran off the page: a long name and a full street address.
+  for (const id of ["campus", "sb2nov"]) {
+    it(`${id} keeps a long address on the page`, async () => {
+      const content = structuredClone(sampleResume);
+      content.basics.name = "NARENDRA SWITCHGEAR - CONTROL";
+      content.basics.location = "PLOT NO 6 SILVASSA INDL ESTATE AMLI DADRA AND NAGAR HAVELI 396230";
+      const result = await compile(templates.find((t) => t.id === id)!.render(content));
+      if (!result.ok) throw new Error(JSON.stringify(result.errors));
+      const { items, pageWidth } = await extractTextItems(new Uint8Array(result.pdf));
+      expect(Math.max(...items.map((i) => i.x + i.width))).toBeLessThan(pageWidth - 20);
+      expect(items.map((i) => i.text).join(" ")).toContain("396230");
+    });
+  }
+});
 
 describe("default layout", () => {
   const sha = (texSource: string) => createHash("sha256").update(texSource).digest("hex");

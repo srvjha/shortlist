@@ -87,7 +87,7 @@ export function renderCampus(input: ResumeContent, layout?: ResumeLayout) {
     String.raw`${preamble}
 \begin{document}
 \begin{minipage}[t]{0.5\linewidth}
-  {\LARGE\bfseries ${tex(basics.name)}}${nameGap(layout)}\par\vspace{2pt}
+  \raggedright{\LARGE\bfseries ${tex(basics.name)}}${nameGap(layout)}\par\vspace{2pt}
   ${basics.headline ? String.raw`{\small ${tex(basics.headline)}}` : ""}
 \end{minipage}%
 \begin{minipage}[t]{0.5\linewidth}

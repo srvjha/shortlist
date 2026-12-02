@@ -165,6 +165,7 @@ export const displayUrl = (url: string) =>
 // address (the editor says so); "link" drops every icon. Email and phone always stay readable.
 export function contactParts(basics: ResumeContent["basics"], links?: ResumeLayout["links"]) {
   const mark = (name: string) => (links === "link" ? "" : icon(name));
+  const location = basics.location ? `${mark("\\faMapMarker")}${tex(basics.location)}` : undefined;
   return (
     [
       basics.phone ? `${mark("\\faPhone")}${tex(basics.phone)}` : undefined,
@@ -173,7 +174,7 @@ export function contactParts(basics: ResumeContent["basics"], links?: ResumeLayo
           ? `\\href{${texUrl(`mailto:${basics.email}`)}}{\\underline{${tex(basics.email)}}}`
           : iconLink(`mailto:${basics.email}`, "\\faEnvelope", basics.email)
         : undefined,
-      basics.location ? `${mark("\\faMapMarker")}${tex(basics.location)}` : undefined,
+      location,
       ...basics.links.map((link) => {
         const target = `${link.label} ${link.url}`.toLowerCase();
         const name = linkIcons.find(([pattern]) => pattern.test(target))?.[1] ?? "\\faGlobe";
@@ -185,7 +186,8 @@ export function contactParts(basics: ResumeContent["basics"], links?: ResumeLayo
     ]
       .filter((part): part is string => Boolean(part))
       // A long contact line wraps between items (templates join them with spacing that can't break on its
-      // own), never inside a phone number or address.
-      .map((part) => `\\allowbreak\\mbox{${part}}`)
+      // own), never inside a phone number, email or link. A location is words, and a long one (a full
+      // street address) would run off the page unbroken, so it wraps at its spaces.
+      .map((part) => (part === location ? `\\allowbreak ${part}` : `\\allowbreak\\mbox{${part}}`))
   );
 }
