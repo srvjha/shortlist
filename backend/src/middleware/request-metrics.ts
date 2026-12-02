@@ -13,10 +13,10 @@ export function routePattern(req: Request) {
 }
 
 // Steps inside a request (compile, cache lookup, AI) add their time here, so a slow request shows where it went.
-const steps = new AsyncLocalStorage<Record<string, number | boolean>>();
+const steps = new AsyncLocalStorage<Record<string, number | boolean | string>>();
 
-// Durations add up, since one request can make several AI calls; flags like a cache hit are set as they are.
-export function recordStep(name: string, value: number | boolean) {
+// Durations add up, since one request can make several AI calls; flags like a cache hit or an error code are set as they are.
+export function recordStep(name: string, value: number | boolean | string) {
   const store = steps.getStore();
   if (!store) return;
   store[name] = typeof value === "number" ? Math.round(((store[name] as number | undefined) ?? 0) + value) : value;
@@ -34,7 +34,7 @@ export async function timed<T>(name: string, run: () => Promise<T>): Promise<T> 
 export function requestMetrics(req: Request, res: Response, next: NextFunction) {
   if (req.path.startsWith("/health")) return next();
   const started = process.hrtime.bigint();
-  const store: Record<string, number | boolean> = {};
+  const store: Record<string, number | boolean | string> = {};
   res.on("finish", () => {
     // ponytail: every request is recorded, fine while traffic is far inside PostHog's free million events a
     // month. If it nears that, sample fast successes again: the admin queries weight each event by 1 / sample_rate.
