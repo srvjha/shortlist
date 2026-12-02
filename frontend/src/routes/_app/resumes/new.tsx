@@ -455,6 +455,16 @@ function NewResumePage() {
                 )}
               </dd>
             </dl>
+            {imported.sections.length === 0 && (
+              <Alert>
+                <FileWarningIcon />
+                <AlertTitle>No resume sections found in this file</AlertTitle>
+                <AlertDescription>
+                  You can still create it and fill it in from the editor, or
+                  start over with your resume.
+                </AlertDescription>
+              </Alert>
+            )}
             <MissedLines missed={missed} />
             <Field className="max-w-md">
               <FieldLabel htmlFor="review-title">Resume name</FieldLabel>
