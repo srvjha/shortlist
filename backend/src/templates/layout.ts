@@ -13,7 +13,9 @@ export type ResumeLayout = z.infer<typeof resumeLayoutSchema>;
 // Normal has no entry: it is each template exactly as designed.
 // Section spacing uses titlesec's *n shorthand (n ex, with stretch); its default is *3.5 before, *2.3 after.
 const presets = {
-  compact: { lineSpread: 0.95, sectionBefore: 2.6, sectionAfter: 1.6, itemGap: -1, nameGap: -3 },
+  // No negative name gap: under a name with descenders (J, g, y) TeX already sets the minimum line gap, so
+  // pulling the next line up would print it over the name.
+  compact: { lineSpread: 0.95, sectionBefore: 2.6, sectionAfter: 1.6, itemGap: -1, nameGap: 0 },
   relaxed: { lineSpread: 1.08, sectionBefore: 4.4, sectionAfter: 2.8, itemGap: 2, nameGap: 4 },
 };
 
