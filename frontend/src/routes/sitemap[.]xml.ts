@@ -17,6 +17,7 @@ const paths = [
   '/resume-format',
   ...formatPages.map((page) => `/resume-format/${page.slug}`),
   '/ats-checker',
+  '/roast-my-cv',
   '/cover-letter-generator',
   '/resignation-letter-generator',
   '/guides',

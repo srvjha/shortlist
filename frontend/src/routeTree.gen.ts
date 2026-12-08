@@ -32,6 +32,7 @@ import { Route as SiteDocsRouteRouteImport } from './routes/_site/docs/route'
 import { Route as SitePricingRouteImport } from './routes/_site/pricing'
 import { Route as SitePrivacyRouteImport } from './routes/_site/privacy'
 import { Route as SiteResignationLetterGeneratorRouteImport } from './routes/_site/resignation-letter-generator'
+import { Route as SiteRoastMyCvRouteImport } from './routes/_site/roast-my-cv'
 import { Route as SiteTermsRouteImport } from './routes/_site/terms'
 import { Route as AppAdminIndexRouteImport } from './routes/_app/admin/index'
 import { Route as AppAdminAiRouteImport } from './routes/_app/admin/ai'
@@ -175,6 +176,11 @@ const SiteResignationLetterGeneratorRoute =
     path: '/resignation-letter-generator',
     getParentRoute: () => SiteRoute,
   } as any)
+const SiteRoastMyCvRoute = SiteRoastMyCvRouteImport.update({
+  id: '/roast-my-cv',
+  path: '/roast-my-cv',
+  getParentRoute: () => SiteRoute,
+} as any)
 const SiteTermsRoute = SiteTermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -334,6 +340,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof SitePricingRoute
   '/privacy': typeof SitePrivacyRoute
   '/resignation-letter-generator': typeof SiteResignationLetterGeneratorRoute
+  '/roast-my-cv': typeof SiteRoastMyCvRoute
   '/terms': typeof SiteTermsRoute
   '/$username/': typeof UsernameIndexRoute
   '/admin/ai': typeof AppAdminAiRoute
@@ -382,6 +389,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof SitePricingRoute
   '/privacy': typeof SitePrivacyRoute
   '/resignation-letter-generator': typeof SiteResignationLetterGeneratorRoute
+  '/roast-my-cv': typeof SiteRoastMyCvRoute
   '/terms': typeof SiteTermsRoute
   '/$username': typeof UsernameIndexRoute
   '/admin/ai': typeof AppAdminAiRoute
@@ -434,6 +442,7 @@ export interface FileRoutesById {
   '/_site/pricing': typeof SitePricingRoute
   '/_site/privacy': typeof SitePrivacyRoute
   '/_site/resignation-letter-generator': typeof SiteResignationLetterGeneratorRoute
+  '/_site/roast-my-cv': typeof SiteRoastMyCvRoute
   '/_site/terms': typeof SiteTermsRoute
   '/$username/': typeof UsernameIndexRoute
   '/_site/': typeof SiteIndexRoute
@@ -487,6 +496,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/resignation-letter-generator'
+    | '/roast-my-cv'
     | '/terms'
     | '/$username/'
     | '/admin/ai'
@@ -535,6 +545,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/resignation-letter-generator'
+    | '/roast-my-cv'
     | '/terms'
     | '/$username'
     | '/admin/ai'
@@ -586,6 +597,7 @@ export interface FileRouteTypes {
     | '/_site/pricing'
     | '/_site/privacy'
     | '/_site/resignation-letter-generator'
+    | '/_site/roast-my-cv'
     | '/_site/terms'
     | '/$username/'
     | '/_site/'
@@ -787,6 +799,13 @@ declare module '@tanstack/react-router' {
       path: '/resignation-letter-generator'
       fullPath: '/resignation-letter-generator'
       preLoaderRoute: typeof SiteResignationLetterGeneratorRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/roast-my-cv': {
+      id: '/_site/roast-my-cv'
+      path: '/roast-my-cv'
+      fullPath: '/roast-my-cv'
+      preLoaderRoute: typeof SiteRoastMyCvRouteImport
       parentRoute: typeof SiteRoute
     }
     '/_site/terms': {
@@ -1075,6 +1094,7 @@ interface SiteRouteChildren {
   SitePricingRoute: typeof SitePricingRoute
   SitePrivacyRoute: typeof SitePrivacyRoute
   SiteResignationLetterGeneratorRoute: typeof SiteResignationLetterGeneratorRoute
+  SiteRoastMyCvRoute: typeof SiteRoastMyCvRoute
   SiteTermsRoute: typeof SiteTermsRoute
   SiteIndexRoute: typeof SiteIndexRoute
   SiteGuidesSlugRoute: typeof SiteGuidesSlugRoute
@@ -1093,6 +1113,7 @@ const SiteRouteChildren: SiteRouteChildren = {
   SitePricingRoute: SitePricingRoute,
   SitePrivacyRoute: SitePrivacyRoute,
   SiteResignationLetterGeneratorRoute: SiteResignationLetterGeneratorRoute,
+  SiteRoastMyCvRoute: SiteRoastMyCvRoute,
   SiteTermsRoute: SiteTermsRoute,
   SiteIndexRoute: SiteIndexRoute,
   SiteGuidesSlugRoute: SiteGuidesSlugRoute,
