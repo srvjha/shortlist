@@ -9,6 +9,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { AiReview } from '@/components/ats/ai-review'
 import { AtsReport } from '@/components/ats/ats-report'
+import { RoastReport } from '@/components/ats/roast-report'
 import { ScanProgress, scanSteps, stepMs } from '@/components/ats/scan-progress'
 import { Button } from '@/components/ui/button'
 import {
@@ -186,8 +187,9 @@ function checkError(error: unknown) {
   return errorMessage(error)
 }
 
-// The upload or paste form and the report it produces, shared by the public checker and the in-app page.
-export function AtsChecker() {
+// The upload or paste form and the report it produces, shared by the public checker, the in-app page and
+// the roast, which reads the same report as jokes.
+export function AtsChecker({ roast = false }: { roast?: boolean }) {
   const { data: session } = useSession()
   const [tab, setTab] = useState<'pdf' | 'text'>('pdf')
   const [file, setFile] = useState<
@@ -305,6 +307,20 @@ export function AtsChecker() {
 
   // The form, the scan and the report take turns in one place, so the result appears where the upload was.
   if (check.isPending) return <ScanProgress steps={steps} />
+  if (check.data && roast)
+    return (
+      <section aria-labelledby="ats-result" className="mx-auto mt-10 max-w-3xl">
+        <h2
+          id="ats-result"
+          ref={reportHeading}
+          tabIndex={-1}
+          className="sr-only"
+        >
+          Your roast
+        </h2>
+        <RoastReport report={check.data} onReset={() => check.reset()} />
+      </section>
+    )
   if (check.data)
     return (
       <section
@@ -473,19 +489,21 @@ export function AtsChecker() {
           </TabsContent>
         </Tabs>
 
-        <Field>
-          <FieldLabel htmlFor="job-description">
-            Job description (optional)
-          </FieldLabel>
-          <Textarea
-            id="job-description"
-            rows={5}
-            maxLength={maxJobChars}
-            placeholder="Paste a job description to see which of its skills and requirements you are missing"
-            value={jobDescription}
-            onChange={(event) => setJobDescription(event.target.value)}
-          />
-        </Field>
+        {!roast && (
+          <Field>
+            <FieldLabel htmlFor="job-description">
+              Job description (optional)
+            </FieldLabel>
+            <Textarea
+              id="job-description"
+              rows={5}
+              maxLength={maxJobChars}
+              placeholder="Paste a job description to see which of its skills and requirements you are missing"
+              value={jobDescription}
+              onChange={(event) => setJobDescription(event.target.value)}
+            />
+          </Field>
+        )}
 
         <div className="flex flex-col gap-3">
           <Button
@@ -494,7 +512,7 @@ export function AtsChecker() {
             className="sm:self-start"
             disabled={reading || text.length < minChars || Boolean(pastedError)}
           >
-            Check my resume
+            {roast ? 'Roast my resume' : 'Check my resume'}
           </Button>
           <p className="flex gap-2 text-sm text-muted-foreground">
             <ShieldCheckIcon
