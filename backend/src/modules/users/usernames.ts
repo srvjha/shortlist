@@ -53,6 +53,7 @@ const RESERVED = new Set([
   "resume-format",
   "resume",
   "resumes",
+  "roast-my-cv",
   "settings",
   "share",
   "sign-in",

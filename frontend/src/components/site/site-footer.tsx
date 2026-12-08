@@ -11,6 +11,7 @@ const product = [
   { to: '/templates', label: 'Templates' },
   { to: '/resume-format', label: 'Resume format by role' },
   { to: '/ats-checker', label: 'ATS checker' },
+  { to: '/roast-my-cv', label: 'Roast my CV' },
   { to: '/cover-letter-generator', label: 'Cover letter generator' },
   {
     to: '/resignation-letter-generator',
