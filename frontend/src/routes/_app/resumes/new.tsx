@@ -51,7 +51,7 @@ import type {
   ResumeDetail,
 } from '@/lib/api/types'
 import { usePdfPreview } from '@/hooks/use-pdf-preview'
-import { recommendTemplate } from '@/lib/recommend-template'
+import { recommendTemplate, templateForRole } from '@/lib/recommend-template'
 import { FILE_UNREADABLE, copyPickedFile, uploadFile } from '@/lib/upload'
 import { track } from '@/lib/analytics'
 import type { TemplateRecommendation } from '@/lib/recommend-template'
@@ -117,12 +117,15 @@ function NewResumePage() {
     ? (search.template as TemplateId)
     : 'developer'
   // What a blank start begins from: a layout, the blank LaTeX page, or one of the user's templates.
-  const [blankStart, setBlankStart] = useState(
+  // Null until picked here or on the templates page, so it follows the role typed in the job box.
+  const [pickedBlank, setBlankStart] = useState<string | null>(
     search.customTemplate
       ? `custom:${search.customTemplate}`
       : search.template === 'blank'
         ? 'blank-page'
-        : initialTemplate,
+        : search.template === initialTemplate
+          ? initialTemplate
+          : null,
   )
   const [source, setSource] = useState<Source>(
     search.source ?? (hasProfile ? 'profile' : 'upload'),
@@ -149,6 +152,7 @@ function NewResumePage() {
   const jobRole =
     /^[^\n]{2,60}$/.test(wanted) && !/^https?:\/\//.test(wanted) ? wanted : ''
   const draftRole = role ?? jobRole
+  const blankStart = pickedBlank ?? templateForRole(jobRole) ?? 'developer'
   const { data: usage } = useQuery(usageQuery)
   // Free gets one draft per account; paid plans a monthly allowance; an own AI key has no limit.
   const draftsLeft = usage

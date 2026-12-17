@@ -155,3 +155,15 @@ export function recommendTemplate(
     reason: 'The layout most people in tech use.',
   }
 }
+
+// A starting layout from the role typed before any resume exists. Undefined when the role says nothing useful.
+export function templateForRole(role: string): TemplateId | undefined {
+  const text = role.toLowerCase()
+  if (engineering.test(text)) return 'developer'
+  return (
+    byRole.find(([pattern]) => pattern.test(text))?.[1] ??
+    (/\b(intern|internship|fresher|graduate|trainee|student)\b/.test(text)
+      ? 'campus'
+      : undefined)
+  )
+}

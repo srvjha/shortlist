@@ -3,7 +3,11 @@
 // gets a recommendation you disagree with.
 import assert from 'node:assert/strict'
 import type { ResumeContent } from './api/types.ts'
-import { recommendTemplate, yearsOfExperience } from './recommend-template.ts'
+import {
+  recommendTemplate,
+  templateForRole,
+  yearsOfExperience,
+} from './recommend-template.ts'
 
 const now = new Date('2026-10-11')
 type Job = { role: string; start?: string; end?: string }
@@ -231,5 +235,14 @@ const stated = resume([{ role: 'Engineer', ...since('2022-01') }], {
   ],
 })
 assert.equal(yearsOfExperience(stated, now), 17)
+
+for (const [role, want] of [
+  ['Marketing intern', 'marketing'],
+  ['Financial analyst', 'finance'],
+  ['Full stack engineer', 'developer'],
+  ['Summer intern', 'campus'],
+  ['Operations', undefined],
+] as const)
+  assert.equal(templateForRole(role), want, role)
 
 console.log(`recommend-template: ${golden.length} profiles ok`)
