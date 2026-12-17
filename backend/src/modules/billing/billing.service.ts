@@ -8,7 +8,7 @@ import { sendEmail } from "../../lib/email.js";
 import { logger } from "../../lib/logger.js";
 import { env } from "../../config/env.js";
 import { runsSince } from "../usage/quotas.js";
-import { APP, CURRENCY, dodo, type PaidPlan, prices, startCheckout } from "./dodo.js";
+import { APP, CURRENCY, dodo, launchOffer, type PaidPlan, prices, startCheckout } from "./dodo.js";
 
 type Plan = (typeof users.$inferSelect)["plan"];
 
@@ -54,7 +54,20 @@ export async function assertNotGuest(userId: string, executor: Pick<typeof db, "
     throw new ForbiddenError("Create an account first, so your plan isn't deleted with this guest account");
 }
 
-export const pricing = () => ({ currency: CURRENCY, ...prices });
+export function pricing() {
+  const offer = launchOffer();
+  return {
+    currency: CURRENCY,
+    ...prices,
+    offer: offer && {
+      percent: offer.percent,
+      months: offer.months,
+      endsAt: offer.endsAt,
+      pro: offer.pro,
+      lifetime: offer.lifetime,
+    },
+  };
+}
 
 export async function createCheckout(userId: string, plan: PaidPlan) {
   await assertNotGuest(userId);
@@ -72,12 +85,21 @@ export async function createCheckout(userId: string, plan: PaidPlan) {
   if (plan === "pro" && current.some((s) => s.plan === "pro")) {
     throw new ConflictError("You already have an active Basic plan");
   }
-  track(userId, "checkout_started", { plan, provider: "dodo" });
+  const offer = launchOffer();
+  track(userId, "checkout_started", { plan, provider: "dodo", offer: Boolean(offer) });
 
   const [user] = await db.select({ email: users.email, name: users.name }).from(users).where(eq(users.id, userId));
   const checkoutId = randomUUID();
-  const session = await startCheckout({ checkoutId, userId, email: user!.email, name: user!.name, plan });
-  const amount = prices[plan];
+  const session = await startCheckout({
+    checkoutId,
+    userId,
+    email: user!.email,
+    name: user!.name,
+    plan,
+    discountCode: offer?.code,
+  });
+  // The paid webhook replaces this with what Dodo actually charged.
+  const amount = offer ? offer[plan] : prices[plan];
   // Written after the session exists, but before the buyer can reach its page and pay.
   await db.transaction(async (tx) => {
     await tx.insert(subscriptions).values({ id: checkoutId, userId, plan, status: "created", provider: "dodo" });

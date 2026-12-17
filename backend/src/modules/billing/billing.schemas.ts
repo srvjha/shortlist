@@ -11,6 +11,16 @@ export const pricingResponse = z.object({
   currency: z.literal("USD"),
   pro: z.number().int(),
   lifetime: z.number().int(),
+  // The launch offer's prices while it runs. pro is the monthly price for the first `months` months.
+  offer: z
+    .object({
+      percent: z.number().int(),
+      months: z.number().int(),
+      endsAt: z.date(),
+      pro: z.number().int(),
+      lifetime: z.number().int(),
+    })
+    .nullable(),
 });
 
 // `url` is Dodo's hosted checkout page; it sends the buyer back to /billing?checkout=<checkoutId>.
