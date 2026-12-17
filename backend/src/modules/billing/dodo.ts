@@ -29,6 +29,26 @@ export function dodo() {
   return client;
 }
 
+type OfferEnv = Pick<
+  typeof env,
+  "LAUNCH_OFFER_CODE" | "LAUNCH_OFFER_PERCENT" | "LAUNCH_OFFER_MONTHS" | "LAUNCH_OFFER_ENDS"
+>;
+
+// The running launch offer with its prices, or null once it has ended or isn't set up.
+export function launchOffer(config: OfferEnv = env, now = new Date()) {
+  const { LAUNCH_OFFER_CODE: code, LAUNCH_OFFER_PERCENT: percent, LAUNCH_OFFER_ENDS: endsAt } = config;
+  if (!code || !percent || !endsAt || endsAt <= now) return null;
+  const off = (cents: number) => Math.round((cents * (100 - percent)) / 100);
+  return {
+    code,
+    percent,
+    months: config.LAUNCH_OFFER_MONTHS,
+    endsAt,
+    pro: off(prices.pro),
+    lifetime: off(prices.lifetime),
+  };
+}
+
 export const dodoConfigured = () =>
   Boolean(env.DODO_PAYMENTS_API_KEY && env.DODO_PRODUCT_PRO && env.DODO_PRODUCT_LIFETIME);
 
@@ -38,11 +58,13 @@ export async function startCheckout(input: {
   email: string;
   name: string;
   plan: PaidPlan;
+  discountCode?: string | undefined;
 }) {
   const productId = input.plan === "pro" ? env.DODO_PRODUCT_PRO : env.DODO_PRODUCT_LIFETIME;
   if (!productId) throw notConfigured();
   const session = await dodo().checkoutSessions.create({
     product_cart: [{ product_id: productId, quantity: 1 }],
+    ...(input.discountCode && { discount_code: input.discountCode }),
     customer: { email: input.email, name: input.name || input.email },
     metadata: { app: APP, checkout: input.checkoutId, userId: input.userId, plan: input.plan },
     return_url: `${env.FRONTEND_URL}/billing?checkout=${input.checkoutId}&plan=${input.plan}`,

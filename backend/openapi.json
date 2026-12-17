@@ -22128,12 +22128,56 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "offer": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "percent": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "months": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "endsAt": {
+                                  "type": "string"
+                                },
+                                "pro": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "lifetime": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "percent",
+                                "months",
+                                "endsAt",
+                                "pro",
+                                "lifetime"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
                         "currency",
                         "pro",
-                        "lifetime"
+                        "lifetime",
+                        "offer"
                       ],
                       "additionalProperties": false
                     }

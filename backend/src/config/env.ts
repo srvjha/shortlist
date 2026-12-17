@@ -92,6 +92,12 @@ const envSchema = z.object({
   DODO_PAYMENTS_ENVIRONMENT: z.preprocess(emptyAsUnset, z.enum(["test_mode", "live_mode"]).default("test_mode")),
   DODO_PRODUCT_PRO: optionalString,
   DODO_PRODUCT_LIFETIME: optionalString,
+  // A launch offer: a Dodo discount code applied to every checkout until the end date. Off unless code, percent
+  // and end date are all set. Months only labels Basic ("your first 3 months"); Dodo's code decides how many.
+  LAUNCH_OFFER_CODE: optionalString,
+  LAUNCH_OFFER_PERCENT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(90).optional()),
+  LAUNCH_OFFER_MONTHS: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(12).default(1)),
+  LAUNCH_OFFER_ENDS: z.preprocess(emptyAsUnset, z.coerce.date().optional()),
 });
 
 const parsed = envSchema

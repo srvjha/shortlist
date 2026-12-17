@@ -7133,6 +7133,13 @@ export interface paths {
                                 currency: "USD";
                                 pro: number;
                                 lifetime: number;
+                                offer: {
+                                    percent: number;
+                                    months: number;
+                                    endsAt: string;
+                                    pro: number;
+                                    lifetime: number;
+                                } | null;
                             };
                         };
                     };

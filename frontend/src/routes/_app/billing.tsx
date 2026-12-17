@@ -33,7 +33,13 @@ import {
   formatMoney,
   planLabels,
 } from '@/lib/format'
-import { priceNote, priceOf, usePricing } from '@/lib/pricing'
+import {
+  offerNote,
+  offerPriceOf,
+  priceNote,
+  priceOf,
+  usePricing,
+} from '@/lib/pricing'
 import { site } from '@/lib/site'
 import { cn } from '@/lib/utils'
 
@@ -331,12 +337,27 @@ function Billing({
                 <CardHeader>
                   <CardTitle>{plan.name}</CardTitle>
                   <CardDescription>
-                    {priceOf(plan.id, pricing)}{' '}
+                    {offerPriceOf(plan.id, pricing) && (
+                      <>
+                        <s>{priceOf(plan.id, pricing)}</s>{' '}
+                      </>
+                    )}
+                    {offerPriceOf(plan.id, pricing) ??
+                      priceOf(plan.id, pricing)}{' '}
                     {plan.id === 'lifetime' ? 'once' : 'a month'}
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="text-sm text-muted-foreground">
-                  {plan.body} {priceNote(plan.id)}
+                <CardContent className="flex flex-col gap-2 text-sm text-muted-foreground">
+                  {offerNote(plan.id, pricing) && (
+                    <p>
+                      <mark className="rounded-[2px] bg-highlight px-1 text-highlight-foreground">
+                        {offerNote(plan.id, pricing)}
+                      </mark>
+                    </p>
+                  )}
+                  <p>
+                    {plan.body} {priceNote(plan.id)}
+                  </p>
                 </CardContent>
                 <CardFooter>
                   <Button
