@@ -147,10 +147,16 @@ function NewResumePage() {
     sessionStorage.removeItem(pendingJobKey)
     setJob((current) => current || pending)
   }, [])
-  const wanted = job.trim()
+  const typedJob = job.trim()
   // A short single line is a role ("Marketing intern"), not a pasted description or a link.
   const jobRole =
-    /^[^\n]{2,60}$/.test(wanted) && !/^https?:\/\//.test(wanted) ? wanted : ''
+    /^[^\n]{2,60}$/.test(typedJob) && !/^https?:\/\//.test(typedJob)
+      ? typedJob
+      : ''
+  // Asked after reading a resume when the job box was left empty: confirm the field we guessed, or name a role.
+  const [fieldAnswer, setFieldAnswer] = useState<'yes' | 'no' | null>(null)
+  const [reviewRole, setReviewRole] = useState('')
+  const wanted = typedJob || reviewRole.trim()
   const draftRole = role ?? jobRole
   const blankStart = pickedBlank ?? templateForRole(jobRole) ?? 'developer'
   const { data: usage } = useQuery(usageQuery)
@@ -203,6 +209,9 @@ function NewResumePage() {
           ? { texSource }
           : null
   const preview = usePdfPreview(previewInput)
+  // Only for an imported resume with no job yet, and not when a template was already picked on the templates page.
+  const asksField = source === 'upload' && !typedJob && !search.template
+  const guessedField = recommendation?.field
   const templateName =
     templateCatalog.find((t) => t.id === templateId)?.name ?? 'Developer'
 
@@ -229,11 +238,14 @@ function NewResumePage() {
   }: ImportResult) {
     setImported(content)
     // A template picked before arriving here (from the templates page) is kept.
+    // The role they're applying for beats the field their past jobs point to.
     if (!search.template) {
       const recommended = recommendTemplate(content)
-      setTemplateId(recommended.templateId)
+      setTemplateId(templateForRole(jobRole) ?? recommended.templateId)
       setRecommendation(recommended)
     }
+    setFieldAnswer(null)
+    setReviewRole('')
     setMissed(skipped)
     setLinkStyle(style)
     setChoosingTemplate(false)
@@ -259,7 +271,8 @@ function NewResumePage() {
 
   const create = useMutation({
     mutationFn: async () => {
-      const name = title.trim() || jobRole || 'Untitled resume'
+      const name =
+        title.trim() || jobRole || reviewRole.trim() || 'Untitled resume'
       let body: CreateResumeBody
 
       if (makesCodeResume) {
@@ -308,7 +321,12 @@ function NewResumePage() {
           source: { type: source },
         }
       }
-      track('new_resume_job_step', { answered: Boolean(wanted), source })
+      track('new_resume_job_step', {
+        answered: Boolean(wanted),
+        source,
+        ...(fieldAnswer && { field_answer: fieldAnswer }),
+        from_review: !typedJob && Boolean(wanted),
+      })
       const saveJob = async () =>
         (
           await unwrap(
@@ -483,6 +501,73 @@ function NewResumePage() {
                   start over with your resume.
                 </AlertDescription>
               </Alert>
+            )}
+            {asksField && (
+              <div className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+                {guessedField && fieldAnswer === null ? (
+                  <>
+                    <p className="font-medium">
+                      This looks like a {guessedField} resume. Is that what
+                      you're applying for?
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="max-sm:h-11"
+                        onClick={() => setFieldAnswer('yes')}
+                      >
+                        Yes
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="max-sm:h-11"
+                        onClick={() => setFieldAnswer('no')}
+                      >
+                        No, something else
+                      </Button>
+                    </div>
+                  </>
+                ) : fieldAnswer === 'yes' ? (
+                  <p className="text-sm text-muted-foreground">
+                    Got it, the {templateName} template suits that.{' '}
+                    <button
+                      type="button"
+                      className="underline underline-offset-4"
+                      onClick={() => setFieldAnswer('no')}
+                    >
+                      Applying for something else?
+                    </button>
+                  </p>
+                ) : (
+                  <Field>
+                    <FieldLabel htmlFor="review-role">
+                      What role are you applying for? (optional)
+                    </FieldLabel>
+                    <Input
+                      id="review-role"
+                      className="max-sm:h-11"
+                      autoComplete="off"
+                      placeholder="Data analyst"
+                      value={reviewRole}
+                      onChange={(event) => {
+                        setReviewRole(event.target.value)
+                        setTemplateId(
+                          templateForRole(event.target.value) ??
+                            recommendation?.templateId ??
+                            templateId,
+                        )
+                      }}
+                    />
+                    <FieldDescription>
+                      We pick a template that fits it, and your resume opens
+                      ready to tailor to it.
+                    </FieldDescription>
+                  </Field>
+                )}
+              </div>
             )}
             <MissedLines missed={missed} />
             <Field className="max-w-md">
