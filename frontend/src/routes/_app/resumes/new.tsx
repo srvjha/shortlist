@@ -507,8 +507,11 @@ function NewResumePage() {
                 {guessedField && fieldAnswer === null ? (
                   <>
                     <p className="font-medium">
-                      This looks like a {guessedField} resume. Is that what
-                      you're applying for?
+                      This looks like a{' '}
+                      <mark className="rounded-[2px] bg-highlight/70 px-1 text-inherit">
+                        {guessedField}
+                      </mark>{' '}
+                      resume. Is that what you're applying for?
                     </p>
                     <div className="flex flex-wrap gap-2">
                       <Button
