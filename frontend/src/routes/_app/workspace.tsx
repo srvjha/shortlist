@@ -142,31 +142,39 @@ function WorkspacePage() {
       {latest && !selected && (
         <section
           aria-labelledby="next-step"
-          className="flex flex-col gap-4 rounded-2xl border bg-card p-5 sm:p-6"
+          className="grid gap-6 rounded-2xl border bg-card p-5 sm:p-7 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-10"
         >
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-medium text-primary">Next step</p>
             <h2 id="next-step" className="font-serif text-2xl leading-tight">
               {tailoredAny
                 ? 'Tailor it to another job'
-                : `Tailor "${latest.title}" to a job`}
+                : 'Tailor your resume to a job'}
             </h2>
-            <p className="max-w-xl text-muted-foreground">
+            <p className="text-muted-foreground">
               Add the job and your resume opens with the AI ready. It uses only
               what is already in your resume, and you see every change before
               you keep it.
             </p>
+            <p className="mt-auto truncate pt-2 text-sm text-muted-foreground">
+              Using{' '}
+              <span className="font-medium text-foreground">
+                {latest.title}
+              </span>
+              , edited {timeAgo(latest.updatedAt)}
+            </p>
           </div>
-          <div className="max-w-xl">
-            <NewJobForm
-              onCreated={(jobId) =>
-                navigate({
-                  to: '/resumes/$resumeId',
-                  params: { resumeId: latest.id },
-                  search: { tailor: jobId },
-                })
-              }
-            />
-          </div>
+          <NewJobForm
+            bare
+            submitLabel="Tailor my resume"
+            onCreated={(jobId) =>
+              navigate({
+                to: '/resumes/$resumeId',
+                params: { resumeId: latest.id },
+                search: { tailor: jobId },
+              })
+            }
+          />
         </section>
       )}
 

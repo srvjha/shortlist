@@ -71,10 +71,15 @@ const quickRequests = [
   'Bold the key technologies in each bullet',
 ]
 
+// bare drops its own box when the form already sits inside a card.
 export function NewJobForm({
   onCreated,
+  bare = false,
+  submitLabel = 'Add job',
 }: {
   onCreated: (jobId: string) => void
+  bare?: boolean
+  submitLabel?: string
 }) {
   const queryClient = useQueryClient()
   const [kind, setKind] = useState<'text' | 'url'>('text')
@@ -103,7 +108,13 @@ export function NewJobForm({
   })
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border p-3">
+    <div
+      className={
+        bare
+          ? 'flex flex-col gap-3'
+          : 'flex flex-col gap-3 rounded-lg border p-3'
+      }
+    >
       <ToggleGroup
         type="single"
         variant="outline"
@@ -146,7 +157,7 @@ export function NewJobForm({
         onClick={() => create.mutate()}
       >
         {create.isPending && <Spinner data-icon="inline-start" />}
-        {create.isPending ? 'Reading the job…' : 'Add job'}
+        {create.isPending ? 'Reading the job…' : submitLabel}
       </Button>
     </div>
   )
