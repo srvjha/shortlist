@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
-import { PlusIcon, Trash2Icon, UserRoundIcon } from 'lucide-react'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { PlusIcon, Trash2Icon } from 'lucide-react'
 import { useState } from 'react'
+import { NewJobForm } from '@/components/ai/ai-panel'
 import { PageHeader } from '@/components/app/page-header'
 import {
   BlankSheet,
   ImportSheet,
-  LatexSheet,
   ResumeSheet,
 } from '@/components/app/paper-sheets'
 import { ResumeActions } from '@/components/app/resume-actions'
@@ -31,7 +31,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api, expectOk } from '@/lib/api/client'
-import { profileQuery, resumesQuery, usageQuery } from '@/lib/api/queries'
+import { resumesQuery, usageQuery } from '@/lib/api/queries'
 import { timeAgo } from '@/lib/format'
 import { toast } from '@/lib/toast'
 import { site } from '@/lib/site'
@@ -43,29 +43,23 @@ export const Route = createFileRoute('/_app/workspace')({
     Promise.all([
       context.queryClient.prefetchQuery(resumesQuery(false)),
       context.queryClient.prefetchQuery(usageQuery),
-      context.queryClient.prefetchQuery(profileQuery),
     ]),
   component: WorkspacePage,
 })
 
+// The same two starts as the new-resume page.
 const startOptions = [
   {
     source: 'upload',
     sheet: ImportSheet,
-    title: 'Import a resume',
-    body: 'Upload a PDF or text file and we fill in the form for you.',
+    title: 'Import my resume',
+    body: 'A PDF, .tex or text file. We fill in the form for you.',
   },
   {
-    source: 'tex',
-    sheet: LatexSheet,
-    title: 'Paste LaTeX',
-    body: 'Bring your Overleaf .tex file. It compiles as it is.',
-  },
-  {
-    source: 'blank',
+    source: 'ai',
     sheet: BlankSheet,
-    title: 'Start blank',
-    body: 'Fill in a simple form. The layout takes care of itself.',
+    title: 'Start fresh',
+    body: 'Write it with AI from a few notes, or fill in a blank layout.',
   },
 ] as const
 
@@ -79,8 +73,10 @@ function WorkspacePage() {
   // Loads the other list too, so switching between Active and Archived shows it at once.
   useQuery(resumesQuery(view !== 'archived'))
   const { data: usage } = useQuery(usageQuery)
-  const { data: profile } = useQuery(profileQuery)
-  const profileEmpty = profile && !profile.updatedAt
+  const navigate = useNavigate()
+  // Newest first, so this is the one they last worked on.
+  const latest = view === 'active' ? resumes.data?.[0] : undefined
+  const tailoredAny = resumes.data?.some((resume) => resume.jobId)
   const queryClient = useQueryClient()
   // null while not selecting.
   const [selected, setSelected] = useState<Set<string> | null>(null)
@@ -143,20 +139,35 @@ function WorkspacePage() {
         }
       />
 
-      {profileEmpty && (
-        <Alert>
-          <UserRoundIcon />
-          <AlertTitle>Add your details once, reuse them everywhere</AlertTitle>
-          <AlertDescription>
-            Your profile holds every job, project and skill. Tailoring picks
-            from it, and never adds anything that isn't there.
-          </AlertDescription>
-          <AlertAction>
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/profile">Fill in profile</Link>
-            </Button>
-          </AlertAction>
-        </Alert>
+      {latest && !selected && (
+        <section
+          aria-labelledby="next-step"
+          className="flex flex-col gap-4 rounded-2xl border bg-card p-5 sm:p-6"
+        >
+          <div className="flex flex-col gap-1">
+            <h2 id="next-step" className="font-serif text-2xl leading-tight">
+              {tailoredAny
+                ? 'Tailor it to another job'
+                : `Tailor "${latest.title}" to a job`}
+            </h2>
+            <p className="max-w-xl text-muted-foreground">
+              Add the job and your resume opens with the AI ready. It uses only
+              what is already in your resume, and you see every change before
+              you keep it.
+            </p>
+          </div>
+          <div className="max-w-xl">
+            <NewJobForm
+              onCreated={(jobId) =>
+                navigate({
+                  to: '/resumes/$resumeId',
+                  params: { resumeId: latest.id },
+                  search: { tailor: jobId },
+                })
+              }
+            />
+          </div>
+        </section>
       )}
 
       {(view === 'archived' || !!resumes.data?.length) && (
@@ -328,7 +339,7 @@ function WorkspacePage() {
               copy to any job.
             </p>
           </div>
-          <ul className="grid max-w-4xl gap-x-6 gap-y-8 sm:grid-cols-3">
+          <ul className="grid max-w-2xl grid-cols-2 gap-x-6 gap-y-8">
             {startOptions.map((option) => (
               <li
                 key={option.source}

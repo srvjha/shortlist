@@ -9,7 +9,6 @@ import {
   FlagIcon,
   FileTextIcon,
   GaugeIcon,
-  LayoutDashboardIcon,
   LayoutTemplateIcon,
   LogOutIcon,
   MailIcon,
@@ -57,12 +56,6 @@ import { useTheme } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 
 const nav = [
-  {
-    to: '/dashboard',
-    label: 'Dashboard',
-    icon: LayoutDashboardIcon,
-    match: ['/dashboard'],
-  },
   {
     to: '/workspace',
     label: 'Workspace',
@@ -163,7 +156,7 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="px-4 py-4">
-        <Logo to="/dashboard" />
+        <Logo to="/workspace" />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>

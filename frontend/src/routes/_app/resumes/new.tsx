@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import {
-  CodeIcon,
   FilePlusIcon,
   FileWarningIcon,
   SparklesIcon,
@@ -10,7 +9,7 @@ import {
   UploadCloudIcon,
   UserRoundIcon,
 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from '@/lib/toast'
 import { z } from 'zod'
 import { PageHeader } from '@/components/app/page-header'
@@ -52,7 +51,7 @@ import type {
   ResumeDetail,
 } from '@/lib/api/types'
 import { usePdfPreview } from '@/hooks/use-pdf-preview'
-import { recommendTemplate } from '@/lib/recommend-template'
+import { recommendTemplate, templateForRole } from '@/lib/recommend-template'
 import { FILE_UNREADABLE, copyPickedFile, uploadFile } from '@/lib/upload'
 import { track } from '@/lib/analytics'
 import type { TemplateRecommendation } from '@/lib/recommend-template'
@@ -76,38 +75,33 @@ export const Route = createFileRoute('/_app/resumes/new')({
 
 type Source = 'profile' | 'upload' | 'ai' | 'tex' | 'blank'
 
-const sources = [
+// Two choices up front; each groups the sources it covers.
+const starts = [
   {
-    id: 'blank',
-    icon: FilePlusIcon,
-    title: 'Start blank',
-    body: 'A layout, a blank page or your own template',
-  },
-  {
-    id: 'profile',
-    icon: UserRoundIcon,
-    title: 'From my profile',
-    body: 'Use everything in your profile',
-  },
-  {
-    id: 'upload',
+    id: 'import',
     icon: FileUpIcon,
-    title: 'Import a file',
-    body: 'PDF, .tex or text file',
+    title: 'Import my resume',
+    body: 'A PDF, .tex or text file, or paste it in',
+    options: [
+      { id: 'upload', label: 'File or text' },
+      { id: 'tex', label: 'LaTeX or Overleaf code' },
+    ],
   },
   {
-    id: 'ai',
-    icon: SparklesIcon,
-    title: 'Write with AI',
-    body: 'From a few notes, no resume needed',
-  },
-  {
-    id: 'tex',
-    icon: CodeIcon,
-    title: 'Paste LaTeX',
-    body: 'Keep editing your Overleaf code',
+    id: 'fresh',
+    icon: FilePlusIcon,
+    title: 'Start fresh',
+    body: 'Write it with AI from a few notes, use your profile, or fill in a blank layout',
+    options: [
+      { id: 'ai', label: 'Write with AI' },
+      { id: 'profile', label: 'From my profile' },
+      { id: 'blank', label: 'Blank layout' },
+    ],
   },
 ] as const
+
+// Set by the ATS checker and Roast my CV before sending someone here.
+const pendingJobKey = 'shortlist:pending-job'
 
 function NewResumePage() {
   const search = Route.useSearch()
@@ -123,12 +117,15 @@ function NewResumePage() {
     ? (search.template as TemplateId)
     : 'developer'
   // What a blank start begins from: a layout, the blank LaTeX page, or one of the user's templates.
-  const [blankStart, setBlankStart] = useState(
+  // Null until picked here or on the templates page, so it follows the role typed in the job box.
+  const [pickedBlank, setBlankStart] = useState<string | null>(
     search.customTemplate
       ? `custom:${search.customTemplate}`
       : search.template === 'blank'
         ? 'blank-page'
-        : initialTemplate,
+        : search.template === initialTemplate
+          ? initialTemplate
+          : null,
   )
   const [source, setSource] = useState<Source>(
     search.source ?? (hasProfile ? 'profile' : 'upload'),
@@ -138,11 +135,30 @@ function NewResumePage() {
   const [texSource, setTexSource] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [pastedText, setPastedText] = useState('')
-  const [role, setRole] = useState('')
+  // Null until edited, so a role typed in the job box fills it in.
+  const [role, setRole] = useState<string | null>(null)
   const [notes, setNotes] = useState('')
   const [notResume, setNotResume] = useState<ImportResult | null>(null)
   // Optional: a job post, its link, or just a role. The editor then opens ready to tailor to it.
   const [job, setJob] = useState('')
+  useEffect(() => {
+    const pending = sessionStorage.getItem(pendingJobKey)
+    if (!pending) return
+    sessionStorage.removeItem(pendingJobKey)
+    setJob((current) => current || pending)
+  }, [])
+  const typedJob = job.trim()
+  // A short single line is a role ("Marketing intern"), not a pasted description or a link.
+  const jobRole =
+    /^[^\n]{2,60}$/.test(typedJob) && !/^https?:\/\//.test(typedJob)
+      ? typedJob
+      : ''
+  // Asked after reading a resume when the job box was left empty: confirm the field we guessed, or name a role.
+  const [fieldAnswer, setFieldAnswer] = useState<'yes' | 'no' | null>(null)
+  const [reviewRole, setReviewRole] = useState('')
+  const wanted = typedJob || reviewRole.trim()
+  const draftRole = role ?? jobRole
+  const blankStart = pickedBlank ?? templateForRole(jobRole) ?? 'developer'
   const { data: usage } = useQuery(usageQuery)
   // Free gets one draft per account; paid plans a monthly allowance; an own AI key has no limit.
   const draftsLeft = usage
@@ -174,9 +190,9 @@ function NewResumePage() {
   const makesCodeResume =
     source === 'tex' ||
     (source === 'upload' && isTexFile && texChoice === 'code')
-  // Only where there is a resume to tailor: an AI-written one already asks for the role.
-  const asksForJob =
-    (source === 'upload' && !makesCodeResume) || source === 'profile'
+  // A blank layout or LaTeX code has nothing to tailor yet, so its job is only saved with it.
+  const canTailor = !makesCodeResume && source !== 'blank'
+  const start = source === 'upload' || source === 'tex' ? 'import' : 'fresh'
 
   const previewInput =
     (source === 'upload' || source === 'ai') && imported
@@ -193,6 +209,9 @@ function NewResumePage() {
           ? { texSource }
           : null
   const preview = usePdfPreview(previewInput)
+  // Only for an imported resume with no job yet, and not when a template was already picked on the templates page.
+  const asksField = source === 'upload' && !typedJob && !search.template
+  const guessedField = recommendation?.field
   const templateName =
     templateCatalog.find((t) => t.id === templateId)?.name ?? 'Developer'
 
@@ -204,7 +223,7 @@ function NewResumePage() {
     if (source === 'ai') {
       const draft = await unwrap(
         api.POST('/v1/resume-drafts', {
-          body: { role: role.trim(), notes: notes.trim() },
+          body: { role: draftRole.trim(), notes: notes.trim() },
         }),
       )
       return { content: draft.content, missed: [] }
@@ -219,15 +238,18 @@ function NewResumePage() {
   }: ImportResult) {
     setImported(content)
     // A template picked before arriving here (from the templates page) is kept.
+    // The role they're applying for beats the field their past jobs point to.
     if (!search.template) {
       const recommended = recommendTemplate(content)
-      setTemplateId(recommended.templateId)
+      setTemplateId(templateForRole(jobRole) ?? recommended.templateId)
       setRecommendation(recommended)
     }
+    setFieldAnswer(null)
+    setReviewRole('')
     setMissed(skipped)
     setLinkStyle(style)
     setChoosingTemplate(false)
-    if (!title && content.basics.name) setTitle(content.basics.name)
+    if (!title && !jobRole && content.basics.name) setTitle(content.basics.name)
   }
 
   const read = useMutation({
@@ -241,7 +263,7 @@ function NewResumePage() {
     onError: (error) => {
       toast.error(
         error instanceof ApiError && error.code === 'AI_NOT_CONFIGURED'
-          ? 'Importing needs AI, which is not set up yet. Start blank or paste LaTeX instead.'
+          ? 'Importing needs AI, which is not set up yet. Start fresh with a blank layout, or paste LaTeX code instead.'
           : errorMessage(error),
       )
     },
@@ -249,7 +271,8 @@ function NewResumePage() {
 
   const create = useMutation({
     mutationFn: async () => {
-      const name = title.trim() || 'Untitled resume'
+      const name =
+        title.trim() || jobRole || reviewRole.trim() || 'Untitled resume'
       let body: CreateResumeBody
 
       if (makesCodeResume) {
@@ -298,39 +321,53 @@ function NewResumePage() {
           source: { type: source },
         }
       }
-      const wanted = asksForJob ? job.trim() : ''
-      if (asksForJob)
-        track('new_resume_job_step', { answered: Boolean(wanted) })
-      const jobId = wanted
-        ? (
-            await unwrap(
-              api.POST('/v1/jobs', {
-                body: /^https?:\/\/\S+$/.test(wanted)
-                  ? { sourceUrl: wanted }
-                  : { rawText: wanted },
-              }),
-            )
-          ).id
-        : undefined
+      track('new_resume_job_step', {
+        answered: Boolean(wanted),
+        source,
+        ...(fieldAnswer && { field_answer: fieldAnswer }),
+        from_review: !typedJob && Boolean(wanted),
+      })
+      const saveJob = async () =>
+        (
+          await unwrap(
+            api.POST('/v1/jobs', {
+              body: /^https?:\/\/\S+$/.test(wanted)
+                ? { sourceUrl: wanted }
+                : { rawText: wanted },
+            }),
+          )
+        ).id
+      // A blank or LaTeX resume doesn't need the job yet, so a job that can't be read never blocks it.
+      const jobId = !wanted
+        ? undefined
+        : canTailor
+          ? await saveJob()
+          : await saveJob().catch(() => {
+              toast.error(
+                "Couldn't read the job, so it wasn't saved. Add it later from Chat with AI.",
+              )
+              return undefined
+            })
       const resume = await unwrap(
         api.POST('/v1/resumes', { body: { ...body, jobId } }),
       )
       return { resume, jobId }
     },
     onSuccess: ({ resume, jobId }) => {
+      const tailor = canTailor ? jobId : undefined
       queryClient.invalidateQueries({ queryKey: ['resumes'] })
       queryClient.invalidateQueries({ queryKey: ['usage'] })
       if (jobId) queryClient.invalidateQueries({ queryKey: queryKeys.jobs })
       navigate({
         to: '/resumes/$resumeId',
         params: { resumeId: resume.id },
-        search: { created: true, ...(jobId && { tailor: jobId }) },
+        search: { created: true, ...(tailor && { tailor }) },
       })
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === 'AI_NOT_CONFIGURED') {
         toast.error(
-          'Importing needs AI, which is not set up yet. Start blank or paste LaTeX instead.',
+          'Importing needs AI, which is not set up yet. Start fresh with a blank layout, or paste LaTeX code instead.',
         )
       } else {
         toast.error(errorMessage(error))
@@ -344,7 +381,7 @@ function NewResumePage() {
       : source === 'upload'
         ? Boolean(file) || pastedText.trim().length >= 20
         : source === 'ai'
-          ? role.trim().length >= 2 &&
+          ? draftRole.trim().length >= 2 &&
             notes.trim().length >= 40 &&
             draftsLeft > 0
           : source === 'profile'
@@ -374,7 +411,7 @@ function NewResumePage() {
     setNotResume(null)
     setFileTex('')
     if (/\.tex$/i.test(next.name)) void next.text().then(setFileTex)
-    if (!title) setTitle(next.name.replace(/\.[^.]+$/, ''))
+    if (!title && !jobRole) setTitle(next.name.replace(/\.[^.]+$/, ''))
   }
 
   // Checked here, not only by the API, so nobody fills in the form or spends an import to be turned away at the end.
@@ -408,7 +445,7 @@ function NewResumePage() {
     >
       <PageHeader
         title="New resume"
-        description="Start from what you have. You can tailor it to a job next."
+        description="Tell us the job if you have one, then import your resume or start fresh."
       />
 
       <div
@@ -465,12 +502,84 @@ function NewResumePage() {
                 </AlertDescription>
               </Alert>
             )}
+            {asksField && (
+              <div className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+                {guessedField && fieldAnswer === null ? (
+                  <>
+                    <p className="font-medium">
+                      This looks like a{' '}
+                      <mark className="rounded-[2px] bg-highlight/70 px-1 text-inherit">
+                        {guessedField}
+                      </mark>{' '}
+                      resume. Is that what you're applying for?
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="max-sm:h-11"
+                        onClick={() => setFieldAnswer('yes')}
+                      >
+                        Yes
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="max-sm:h-11"
+                        onClick={() => setFieldAnswer('no')}
+                      >
+                        No, something else
+                      </Button>
+                    </div>
+                  </>
+                ) : fieldAnswer === 'yes' ? (
+                  <p className="text-sm text-muted-foreground">
+                    Got it, the {templateName} template suits that.{' '}
+                    <button
+                      type="button"
+                      className="underline underline-offset-4"
+                      onClick={() => setFieldAnswer('no')}
+                    >
+                      Applying for something else?
+                    </button>
+                  </p>
+                ) : (
+                  <Field>
+                    <FieldLabel htmlFor="review-role">
+                      What role are you applying for? (optional)
+                    </FieldLabel>
+                    <Input
+                      id="review-role"
+                      className="max-sm:h-11"
+                      autoComplete="off"
+                      placeholder="Data analyst"
+                      value={reviewRole}
+                      onChange={(event) => {
+                        setReviewRole(event.target.value)
+                        setTemplateId(
+                          templateForRole(event.target.value) ??
+                            recommendation?.templateId ??
+                            templateId,
+                        )
+                      }}
+                    />
+                    <FieldDescription>
+                      We pick a template that fits it, and your resume opens
+                      ready to tailor to it.
+                    </FieldDescription>
+                  </Field>
+                )}
+              </div>
+            )}
             <MissedLines missed={missed} />
             <Field className="max-w-md">
               <FieldLabel htmlFor="review-title">Resume name</FieldLabel>
               <Input
+                className="max-sm:h-11"
                 id="review-title"
                 autoComplete="off"
+                placeholder={jobRole || 'Untitled resume'}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
               />
@@ -506,6 +615,7 @@ function NewResumePage() {
             <div className="flex flex-wrap items-center gap-3 border-t pt-6">
               <Button
                 size="lg"
+                className="max-sm:h-11"
                 disabled={create.isPending}
                 onClick={() => create.mutate()}
               >
@@ -515,6 +625,7 @@ function NewResumePage() {
               {!choosingTemplate && (
                 <Button
                   size="lg"
+                  className="max-sm:h-11"
                   variant="outline"
                   onClick={() => setChoosingTemplate(true)}
                 >
@@ -523,6 +634,7 @@ function NewResumePage() {
               )}
               <Button
                 size="lg"
+                className="max-sm:h-11"
                 variant="ghost"
                 onClick={() => setImported(null)}
               >
@@ -541,19 +653,22 @@ function NewResumePage() {
             }}
           >
             <FieldGroup className="gap-8">
-              <Field className="max-w-md">
-                <FieldLabel htmlFor="title">Name</FieldLabel>
-                <Input
-                  id="title"
-                  name="title"
-                  autoComplete="off"
-                  placeholder="Backend roles, 2026"
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
+              <Field className="max-w-xl">
+                <FieldLabel htmlFor="job">
+                  What are you applying for? (optional)
+                </FieldLabel>
+                <Textarea
+                  id="job"
+                  rows={3}
+                  placeholder="Paste the job description or its link, or just type the role, like Marketing intern or Financial analyst"
+                  value={job}
+                  onChange={(event) => setJob(event.target.value)}
                 />
                 <FieldDescription>
-                  Only you see this. Name it after the role or company you are
-                  applying to.
+                  {canTailor
+                    ? 'Your resume opens ready to tailor to it.'
+                    : 'Saved with your resume, ready to tailor once you fill it in.'}{' '}
+                  Just making a resume? Leave it empty.
                 </FieldDescription>
               </Field>
 
@@ -561,31 +676,67 @@ function NewResumePage() {
                 <FieldLegend>Start from</FieldLegend>
                 <ToggleGroup
                   type="single"
+                  value={start}
+                  onValueChange={(value) => {
+                    if (!value || value === start) return
+                    setSource(
+                      value === 'import'
+                        ? 'upload'
+                        : hasProfile
+                          ? 'profile'
+                          : 'ai',
+                    )
+                    setNotResume(null)
+                  }}
+                  className="grid w-full auto-rows-fr grid-cols-1 gap-3 @md:grid-cols-2"
+                  aria-label="Start from"
+                >
+                  {starts.map((option) => (
+                    <ToggleGroupItem
+                      key={option.id}
+                      value={option.id}
+                      className="flex h-full flex-col items-start justify-start gap-1.5 rounded-lg border bg-card p-4 text-left whitespace-normal data-[state=on]:border-primary data-[state=on]:bg-primary/10"
+                    >
+                      <option.icon className="text-primary" />
+                      <span className="font-medium">{option.title}</span>
+                      <span className="text-xs font-normal text-muted-foreground">
+                        {option.body}
+                      </span>
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
                   value={source}
                   onValueChange={(value) => {
                     if (!value) return
                     setSource(value as Source)
                     setNotResume(null)
                   }}
-                  className="grid w-full auto-rows-fr grid-cols-2 gap-3 @xl:grid-cols-3 @2xl:grid-cols-5"
-                  aria-label="Start from"
+                  className="flex-wrap"
+                  aria-label={
+                    start === 'import' ? 'What to import' : 'How to start'
+                  }
                 >
-                  {sources.map((option) => (
-                    <ToggleGroupItem
-                      key={option.id}
-                      value={option.id}
-                      disabled={option.id === 'profile' && !hasProfile}
-                      className="flex h-full flex-col items-start justify-start gap-1.5 rounded-lg border bg-card p-4 text-left whitespace-normal data-[state=on]:border-primary data-[state=on]:bg-primary/10"
-                    >
-                      <option.icon className="text-primary" />
-                      <span className="font-medium">{option.title}</span>
-                      <span className="text-xs font-normal text-muted-foreground">
-                        {option.id === 'profile' && !hasProfile
-                          ? 'Your profile is empty'
-                          : option.body}
-                      </span>
-                    </ToggleGroupItem>
-                  ))}
+                  {starts
+                    .find((option) => option.id === start)
+                    ?.options.filter(
+                      (option) =>
+                        option.id !== 'profile' ||
+                        hasProfile ||
+                        source === 'profile',
+                    )
+                    .map((option) => (
+                      <ToggleGroupItem
+                        key={option.id}
+                        value={option.id}
+                        disabled={option.id === 'profile' && !hasProfile}
+                        className="data-[state=on]:border-primary data-[state=on]:bg-primary/10 max-sm:h-11"
+                      >
+                        {option.label}
+                      </ToggleGroupItem>
+                    ))}
                 </ToggleGroup>
               </FieldSet>
 
@@ -596,10 +747,11 @@ function NewResumePage() {
                       Role you're applying for
                     </FieldLabel>
                     <Input
+                      className="max-sm:h-11"
                       id="draft-role"
                       autoComplete="off"
-                      placeholder="Backend Engineer"
-                      value={role}
+                      placeholder="Marketing intern"
+                      value={draftRole}
                       onChange={(event) => setRole(event.target.value)}
                     />
                   </Field>
@@ -610,15 +762,15 @@ function NewResumePage() {
                     <Textarea
                       id="draft-notes"
                       rows={9}
-                      placeholder={`Final year B.Tech CSE at NIT Trichy, CGPA 8.4, graduating 2026\nIntern at Swiggy, summer 2025: made order tracking faster with Redis, p95 800ms to 200ms\nCollege fest app in React Native, 3,000 students registered with it\nWon Smart India Hackathon 2024\nJava, Python, React, Node, SQL, Docker`}
+                      placeholder={`Final year BBA student, graduating 2026, CGPA 8.1\nMarketing intern at a D2C skincare brand, summer 2025: ran Instagram giveaways that took followers from 4,000 to 11,000\nTreasurer of the college commerce society, managed a ₹2 lakh fest budget\nExcel (pivot tables, VLOOKUP), Canva, Google Analytics`}
                       value={notes}
                       onChange={(event) => setNotes(event.target.value)}
                     />
                     <FieldDescription>
                       Write it the way you'd tell a friend: where you study,
-                      internships, projects, numbers and skills. Rough notes are
-                      fine. The AI turns them into a resume and only uses what
-                      you write.
+                      internships, college roles, projects, numbers and skills.
+                      Rough notes are fine. The AI turns them into a resume and
+                      only uses what you write.
                     </FieldDescription>
                   </Field>
                   {draftsLeft === 0 ? (
@@ -686,6 +838,7 @@ function NewResumePage() {
                     <Button
                       type="button"
                       variant="outline"
+                      className="max-sm:h-11"
                       onClick={() => fileInput.current?.click()}
                     >
                       {file ? 'Choose a different file' : 'Choose file'}
@@ -716,10 +869,10 @@ function NewResumePage() {
                           value && setTexChoice(value as typeof texChoice)
                         }
                       >
-                        <ToggleGroupItem value="code">
+                        <ToggleGroupItem value="code" className="max-sm:h-11">
                           Keep as LaTeX
                         </ToggleGroupItem>
-                        <ToggleGroupItem value="form">
+                        <ToggleGroupItem value="form" className="max-sm:h-11">
                           Convert to form
                         </ToggleGroupItem>
                       </ToggleGroup>
@@ -852,25 +1005,6 @@ function NewResumePage() {
                 )
               )}
 
-              {asksForJob && (
-                <Field className="max-w-xl">
-                  <FieldLabel htmlFor="job">
-                    Applying for a specific job? (optional)
-                  </FieldLabel>
-                  <Textarea
-                    id="job"
-                    rows={3}
-                    placeholder="Paste the job description or its link, or just type the role, like Full stack engineer"
-                    value={job}
-                    onChange={(event) => setJob(event.target.value)}
-                  />
-                  <FieldDescription>
-                    Your resume opens ready to tailor to it. Leave it empty to
-                    skip.
-                  </FieldDescription>
-                </Field>
-              )}
-
               {notResume && (
                 <Alert>
                   <FileWarningIcon />
@@ -890,6 +1024,7 @@ function NewResumePage() {
                       <Button
                         type="button"
                         size="sm"
+                        className="max-sm:h-11"
                         onClick={() => {
                           setNotResume(null)
                           setFile(null)
@@ -904,6 +1039,7 @@ function NewResumePage() {
                           <Button
                             type="button"
                             size="sm"
+                            className="max-sm:h-11"
                             variant="outline"
                             onClick={() => {
                               setNotes(notResume.sourceText ?? '')
@@ -917,6 +1053,7 @@ function NewResumePage() {
                       <Button
                         type="button"
                         size="sm"
+                        className="max-sm:h-11"
                         variant="ghost"
                         onClick={() => {
                           applyImport(notResume)
@@ -930,10 +1067,28 @@ function NewResumePage() {
                 </Alert>
               )}
 
+              <Field className="max-w-md">
+                <FieldLabel htmlFor="title">Resume name</FieldLabel>
+                <Input
+                  className="max-sm:h-11"
+                  id="title"
+                  name="title"
+                  autoComplete="off"
+                  placeholder={jobRole || 'Marketing roles, 2026'}
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                />
+                <FieldDescription>
+                  Only you see this. Name it after the role or company you are
+                  applying to.
+                </FieldDescription>
+              </Field>
+
               <div className="flex flex-wrap items-center gap-3 border-t pt-6">
                 <Button
                   type="submit"
                   size="lg"
+                  className="max-sm:h-11"
                   disabled={!canSubmit || busy || Boolean(notResume)}
                 >
                   {busy && <Spinner data-icon="inline-start" />}

@@ -551,7 +551,7 @@ function CreateLinkForm({
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder="acme-backend"
+            placeholder="acme-marketing"
             value={slug}
             aria-invalid={slugTooShort}
             onChange={(e) => setSlug(toSlugDraft(e.target.value))}

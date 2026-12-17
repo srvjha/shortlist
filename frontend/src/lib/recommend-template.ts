@@ -1,7 +1,12 @@
 import type { ResumeContent } from '@/lib/api/types'
 import type { TemplateId } from '@/lib/templates'
 
-export type TemplateRecommendation = { templateId: TemplateId; reason: string }
+// field is the line of work the resume points to, when it points to one.
+export type TemplateRecommendation = {
+  templateId: TemplateId
+  reason: string
+  field?: string
+}
 
 const monthsOf = (date: string | undefined, now: Date) => {
   if (date === 'present') return now.getFullYear() * 12 + now.getMonth()
@@ -129,6 +134,7 @@ export function recommendTemplate(
     return {
       templateId: 'developer',
       reason: 'The layout most people in tech use.',
+      field: 'software engineering',
     }
 
   if (roles.length === 0 || years < 1)
@@ -149,9 +155,22 @@ export function recommendTemplate(
     return {
       templateId: match[1],
       reason: `Your experience is in ${match[2]}.`,
+      field: match[2],
     }
   return {
     templateId: 'developer',
-    reason: 'The layout most people in tech use.',
+    reason: 'A clean, general layout. Pick another anytime.',
   }
+}
+
+// A starting layout from the role typed before any resume exists. Undefined when the role says nothing useful.
+export function templateForRole(role: string): TemplateId | undefined {
+  const text = role.toLowerCase()
+  if (engineering.test(text)) return 'developer'
+  return (
+    byRole.find(([pattern]) => pattern.test(text))?.[1] ??
+    (/\b(intern|internship|fresher|graduate|trainee|student)\b/.test(text)
+      ? 'campus'
+      : undefined)
+  )
 }

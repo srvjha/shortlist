@@ -187,6 +187,56 @@ function checkError(error: unknown) {
   return errorMessage(error)
 }
 
+// The one next step after a result. A pasted job is left for the new-resume page to prefill; sessionStorage
+// survives the login redirect in the same tab.
+function TailorCta({
+  signedIn,
+  job = '',
+}: {
+  signedIn: boolean
+  job?: string
+}) {
+  const keepJob = () => {
+    if (job) sessionStorage.setItem('shortlist:pending-job', job)
+  }
+  return (
+    <div
+      data-print-hide
+      className="mt-6 flex flex-col gap-3 rounded-2xl border bg-card p-5 sm:p-7"
+    >
+      <p className="font-serif text-2xl leading-tight">
+        Tailor this resume to a job
+      </p>
+      <p className="max-w-xl text-muted-foreground">
+        {job
+          ? 'Import this resume and the job you pasted comes with it.'
+          : 'Import this resume and add the job you want.'}{' '}
+        The AI rewrites it for that job using only what is already in it, and
+        you see every change before you keep it.{!signedIn && ' Free to start.'}
+      </p>
+      <Button asChild size="lg" className="sm:self-start">
+        {signedIn ? (
+          <Link
+            to="/resumes/new"
+            search={{ source: 'upload' }}
+            onClick={keepJob}
+          >
+            Tailor my resume
+          </Link>
+        ) : (
+          <Link
+            to="/login"
+            search={{ mode: 'signup', redirect: '/resumes/new?source=upload' }}
+            onClick={keepJob}
+          >
+            Tailor my resume
+          </Link>
+        )}
+      </Button>
+    </div>
+  )
+}
+
 // The upload or paste form and the report it produces, shared by the public checker, the in-app page and
 // the roast, which reads the same report as jokes.
 export function AtsChecker({ roast = false }: { roast?: boolean }) {
@@ -284,8 +334,6 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
     }
   }
 
-  const importRedirect = '/resumes/new?source=upload'
-
   // The browser's own print-to-PDF: real, selectable text and no PDF library. The page title names the
   // saved file, and dark mode would print light text on white paper, so both are switched for the print.
   function downloadReport() {
@@ -319,6 +367,7 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
           Your roast
         </h2>
         <RoastReport report={check.data} onReset={() => check.reset()} />
+        <TailorCta signedIn={Boolean(session)} />
       </section>
     )
   if (check.data)
@@ -354,40 +403,19 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
           <AtsReport
             report={check.data}
             aside={
-              <div data-print-hide className="flex flex-col gap-4">
-                <Button variant="outline" onClick={downloadReport}>
-                  <DownloadIcon data-icon="inline-start" />
-                  Download PDF
-                </Button>
-                <div className="flex flex-col gap-3 rounded-xl bg-muted/50 p-4">
-                  <p className="font-sans font-semibold">
-                    Fix these in Shortlist
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Import this resume and the AI fixes these issues using only
-                    what is already in it. You approve every change. Free to
-                    start.
-                  </p>
-                  <Button asChild>
-                    {session ? (
-                      <Link to="/resumes/new" search={{ source: 'upload' }}>
-                        Import my resume
-                      </Link>
-                    ) : (
-                      <Link
-                        to="/login"
-                        search={{ mode: 'signup', redirect: importRedirect }}
-                      >
-                        Fix these in Shortlist
-                      </Link>
-                    )}
-                  </Button>
-                </div>
-              </div>
+              <Button
+                data-print-hide
+                variant="outline"
+                onClick={downloadReport}
+              >
+                <DownloadIcon data-icon="inline-start" />
+                Download PDF
+              </Button>
             }
           />
         </div>
         <AiReview text={text} jobDescription={jobDescription.trim()} />
+        <TailorCta signedIn={Boolean(session)} job={jobDescription.trim()} />
       </section>
     )
 

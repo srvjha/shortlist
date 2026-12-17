@@ -47,7 +47,7 @@ export function AiReview({
   })
 
   if (session && !me) return null
-  if (!paid) return <LockedReview signedIn={Boolean(session)} />
+  if (!paid) return <LockedReview />
 
   return (
     <section
@@ -169,7 +169,7 @@ export function AiReview({
   )
 }
 
-function LockedReview({ signedIn }: { signedIn: boolean }) {
+function LockedReview() {
   return (
     <section
       aria-labelledby="ai-review"
@@ -190,12 +190,8 @@ function LockedReview({ signedIn }: { signedIn: boolean }) {
           <li>Your top fixes, with rewrites of your own lines</li>
           <li>How well it fits the job you pasted, and what is missing</li>
         </ul>
-        <Button asChild>
-          {signedIn ? (
-            <Link to="/pricing">See plans</Link>
-          ) : (
-            <Link to="/pricing">See plans</Link>
-          )}
+        <Button variant="outline" asChild>
+          <Link to="/pricing">See plans</Link>
         </Button>
       </div>
     </section>
