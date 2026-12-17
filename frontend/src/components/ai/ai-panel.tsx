@@ -119,7 +119,7 @@ export function NewJobForm({
           <Textarea
             aria-label="Job description or role"
             rows={6}
-            placeholder="Paste the job description, or just type the role, like Full stack engineer"
+            placeholder="Paste the job description, or just type the role, like Marketing intern"
             value={value}
             onChange={(event) => setValue(event.target.value)}
           />
@@ -131,7 +131,7 @@ export function NewJobForm({
         <Input
           aria-label="Job link"
           type="url"
-          placeholder="https://careers.example.com/backend-engineer"
+          placeholder="https://careers.example.com/marketing-intern"
           value={value}
           onChange={(event) => setValue(event.target.value)}
         />
@@ -618,7 +618,7 @@ export function AiPanel({
                   <Textarea
                     id="instructions"
                     rows={2}
-                    placeholder="Focus on backend work and drop the college fest project"
+                    placeholder="Focus on campaign results and drop the college fest project"
                     value={instructions}
                     onChange={(event) => setInstructions(event.target.value)}
                   />

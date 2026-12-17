@@ -70,7 +70,7 @@ export function ContentEditor({
             id="basics-headline"
             label="Headline"
             value={basics.headline}
-            placeholder="Backend Engineer"
+            placeholder="Marketing Analyst"
             onChange={(v) => setBasics({ headline: v })}
           />
           <TextField
