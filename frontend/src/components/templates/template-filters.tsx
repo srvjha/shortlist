@@ -39,6 +39,7 @@ export function CategoryFilter({
               <Button
                 type="button"
                 size="sm"
+                className="max-sm:h-11"
                 variant={selected ? 'default' : 'outline'}
                 aria-pressed={selected}
                 onClick={() => onChange(chip.id)}
@@ -48,6 +49,7 @@ export function CategoryFilter({
             ) : (
               <Button
                 size="sm"
+                className="max-sm:h-11"
                 variant={selected ? 'default' : 'outline'}
                 asChild
               >
