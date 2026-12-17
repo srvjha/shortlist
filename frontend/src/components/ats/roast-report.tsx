@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { AtsReport } from '@/lib/api/types'
-import { useSession } from '@/lib/auth-client'
 import { roastOf } from '@/lib/roast'
 import type { Heat } from '@/lib/roast'
 import { site } from '@/lib/site'
@@ -21,7 +20,6 @@ export function RoastReport({
   report: AtsReport
   onReset: () => void
 }) {
-  const { data: session } = useSession()
   const [heat, setHeat] = useState<Heat>('spicy')
   const roast = roastOf(report, heat)
   const shareText = `My resume got roasted: ${roast.score}/100, "${roast.label}". Roast yours, free:`
@@ -159,31 +157,6 @@ export function RoastReport({
           .
         </p>
       </section>
-
-      <div className="flex flex-col gap-3 rounded-xl bg-muted/50 p-5">
-        <p className="font-sans font-semibold">Fix these in {site.name}</p>
-        <p className="text-sm text-muted-foreground">
-          Import this resume and the AI fixes these issues using only what is
-          already in it. You approve every change. Free to start.
-        </p>
-        <Button asChild className="h-11 sm:self-start">
-          {session ? (
-            <Link to="/resumes/new" search={{ source: 'upload' }}>
-              Import my resume
-            </Link>
-          ) : (
-            <Link
-              to="/login"
-              search={{
-                mode: 'signup',
-                redirect: '/resumes/new?source=upload',
-              }}
-            >
-              Fix my resume
-            </Link>
-          )}
-        </Button>
-      </div>
     </div>
   )
 }
