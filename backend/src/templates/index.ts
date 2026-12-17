@@ -24,7 +24,15 @@ export type TemplateDefinition = {
   render: (content: ResumeContent, layout?: ResumeLayout) => string;
 };
 
-export const templates: TemplateDefinition[] = [
+// An empty resume typesets nothing in some templates, and LaTeX then makes no PDF at all ("No pages of output").
+// For an empty one only, this adds a blank page when nothing reached page 1; every other resume renders as before.
+const onePageAtLeast = String.raw`\AtEndDocument{\ifnum\value{page}=1\ifdim\pagetotal=0pt\null\fi\fi}`;
+const isEmpty = (content: ResumeContent) =>
+  !content.basics.name.trim() && content.sections.every((section) => section.hidden);
+const withPage = (tex: string, content: ResumeContent) =>
+  isEmpty(content) ? tex.replace("\\begin{document}", `${onePageAtLeast}\n\\begin{document}`) : tex;
+
+const definitions: TemplateDefinition[] = [
   {
     id: "developer",
     name: "Developer",
@@ -144,6 +152,11 @@ export const templates: TemplateDefinition[] = [
     render: renderExecutive,
   },
 ];
+
+export const templates: TemplateDefinition[] = definitions.map((template) => ({
+  ...template,
+  render: (content, layout) => withPage(template.render(content, layout), content),
+}));
 
 export function findTemplate(id: string) {
   return templates.find((template) => template.id === id);
