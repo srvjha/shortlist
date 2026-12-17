@@ -7,7 +7,14 @@ import { useSession } from '@/lib/auth-client'
 import type { Pricing } from '@/lib/api/types'
 import { formatMoney } from '@/lib/format'
 import { plans } from '@/lib/plans'
-import { paymentLine, priceNote, priceOf, usePricing } from '@/lib/pricing'
+import {
+  offerNote,
+  offerPriceOf,
+  paymentLine,
+  priceNote,
+  priceOf,
+  usePricing,
+} from '@/lib/pricing'
 import { cn } from '@/lib/utils'
 
 type Plan = (typeof plans)[number]
@@ -86,6 +93,8 @@ export function PricingCards({
       >
         {plans.map((plan) => {
           const featured = 'featured' in plan && plan.featured
+          const offer =
+            plan.id === 'free' ? null : offerPriceOf(plan.id, pricing)
           return (
             <li
               key={plan.id}
@@ -100,11 +109,16 @@ export function PricingCards({
               <Heading className="font-sans text-xl font-semibold">
                 {plan.name}
               </Heading>
-              <p className="mt-4 flex items-baseline gap-1.5">
+              <p className="mt-4 flex flex-wrap items-baseline gap-1.5">
+                {offer && (
+                  <s className="font-serif text-2xl tabular-nums opacity-60">
+                    {plan.id !== 'free' && priceOf(plan.id, pricing)}
+                  </s>
+                )}
                 <span className="font-serif text-5xl font-semibold tracking-tight tabular-nums">
                   {plan.id === 'free'
                     ? formatMoney(0, pricing.currency)
-                    : priceOf(plan.id, pricing)}
+                    : (offer ?? priceOf(plan.id, pricing))}
                 </span>
                 {plan.period && (
                   <span
@@ -123,6 +137,13 @@ export function PricingCards({
                 )}
               >
                 <p>{plan.forWhom}</p>
+                {plan.id !== 'free' && offerNote(plan.id, pricing) && (
+                  <p className="mt-2 text-sm">
+                    <mark className="rounded-[2px] bg-highlight px-1 text-highlight-foreground">
+                      {offerNote(plan.id, pricing)}
+                    </mark>
+                  </p>
+                )}
                 <p className="mt-1 text-sm">
                   {plan.id === 'free' ? plan.note : priceNote(plan.id)}
                 </p>

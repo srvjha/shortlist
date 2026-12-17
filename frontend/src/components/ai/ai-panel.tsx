@@ -57,7 +57,7 @@ import type { ResumeContent, Suggestion } from '@/lib/api/types'
 import { fixInstruction } from '@/lib/ats'
 import { plans } from '@/lib/plans'
 import { panelStorage } from '@/lib/panel-storage'
-import { priceNote, priceOf, usePricing } from '@/lib/pricing'
+import { offerNote, priceNote, priceOf, usePricing } from '@/lib/pricing'
 import { CoverageReport } from './coverage-report'
 import { FeedbackCard } from './feedback-card'
 import { SuggestionReview } from './suggestion-review'
@@ -824,6 +824,13 @@ function UpgradeCard({ title }: { title: string }) {
           Basic gives you 60 tailored resumes a month and unlimited AI edits,
           for {priceOf('pro', pricing)} {pro.period}. {priceNote('pro')}
         </p>
+        {offerNote('pro', pricing) && (
+          <p className="text-sm">
+            <mark className="rounded-[2px] bg-highlight px-1 text-highlight-foreground">
+              {offerNote('pro', pricing)}
+            </mark>
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         <Button
