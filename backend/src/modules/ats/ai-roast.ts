@@ -33,7 +33,7 @@ ${voices[heat]}
 ${language === "Hinglish" ? "Write the label, verdict, every joke and every fix in conversational Hindi mixed with English, in Latin letters only. Every field except quote MUST use Roman Hindi sentence structure, even the verdict and fix. Example style: Ye bullet toh poori meeting hai, decision kidhar hai? Fix style: Pehle result likho, phir tool ka naam daalo. Never switch to English-only commentary." : "Write in English."}
 Give a 2-5 word comic title and a punchy one-sentence verdict specific to this CV.
 Write 3 to 5 distinct burns. For each, copy a short exact continuous quote from the original CV unchanged, land a joke that depends on that phrase, then suggest a concrete edit or sharper rewrite preserving the facts. Never fabricate metrics. Vary the topics. Keep each joke and fix under 30 words.
-Never repeat an existing sentence as a fix. Target the document only. No personal attacks, identity jokes, employment gap jokes, slurs, threats, contact info, names, placeholders, emoji or markdown.`,
+Avoid em dashes. Never repeat an existing sentence as a fix. Target the document only. No personal attacks, identity jokes, employment gap jokes, slurs, threats, contact info, names, placeholders, emoji or markdown.`,
       prompt: resume,
       providerOptions: { openai: { store: false, strictJsonSchema: true, reasoningEffort: "none" } },
       maxRetries: 1,
@@ -44,7 +44,12 @@ Never repeat an existing sentence as a fix. Target the document only. No persona
       ({ quote, joke, fix }) => quote.trim() && resume.includes(quote) && joke.trim() && fix.trim(),
     );
     if (!object.burns.length || !object.label.trim() || !object.verdict.trim()) throw unavailable;
-    return object;
+    const clean = (value: string) => value.replace(/ *\u2014+ */g, ", ");
+    return {
+      label: clean(object.label),
+      verdict: clean(object.verdict),
+      burns: object.burns.map(({ quote, joke, fix }) => ({ quote, joke: clean(joke), fix: clean(fix) })),
+    };
   } catch {
     throw unavailable;
   }

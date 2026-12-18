@@ -1,11 +1,13 @@
 import { useMutation } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
+  ChartLineIcon,
   DownloadIcon,
   RotateCcwIcon,
   ShieldCheckIcon,
   UploadCloudIcon,
 } from 'lucide-react'
+import { Dialog } from 'radix-ui'
 import { useEffect, useRef, useState } from 'react'
 import { AiReview } from '@/components/ats/ai-review'
 import { AtsReport } from '@/components/ats/ats-report'
@@ -381,17 +383,7 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
       setEmoji={setEmoji}
     />
   )
-  // The form, the scan and the report take turns in one place, so the result appears where the upload was.
-  if (check.isPending && roast)
-    return (
-      <p
-        role="status"
-        className="mx-auto mt-12 flex items-center justify-center gap-3"
-      >
-        <Spinner /> AI is reading your CV and writing your {language} roast…
-      </p>
-    )
-  if (check.isPending) return <ScanProgress steps={steps} />
+  if (check.isPending && !roast) return <ScanProgress steps={steps} />
   if (check.data && roast)
     return (
       <section aria-labelledby="ats-result" className="mx-auto mt-10 max-w-3xl">
@@ -467,6 +459,56 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
 
   return (
     <div className="mx-auto max-w-3xl">
+      {roast && check.isPending && (
+        <Dialog.Root open>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/75" />
+            <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white px-8 pt-8 pb-14 text-center text-gray-900 shadow-xl outline-none">
+              <ChartLineIcon
+                aria-hidden
+                strokeWidth={3}
+                className="mx-auto mb-4 size-10 text-orange-500"
+              />
+              <Dialog.Title className="font-sans text-2xl font-bold">
+                Roasting Your CV...
+              </Dialog.Title>
+              <Dialog.Description className="mt-2 text-gray-600">
+                Writing your {language} roast...
+              </Dialog.Description>
+              <div
+                role="progressbar"
+                aria-label="Roasting your CV"
+                className="mt-6 h-3 overflow-hidden rounded-full bg-gray-200"
+              >
+                <div
+                  className="h-full w-1/3 rounded-full bg-linear-to-r from-orange-500 to-red-600 motion-reduce:mx-auto"
+                  ref={(bar) => {
+                    if (
+                      !bar ||
+                      window.matchMedia('(prefers-reduced-motion: reduce)')
+                        .matches
+                    )
+                      return
+                    const animation = bar.animate(
+                      [
+                        { transform: 'translateX(0)' },
+                        { transform: 'translateX(200%)' },
+                      ],
+                      {
+                        duration: 1400,
+                        iterations: Infinity,
+                        direction: 'alternate',
+                        easing: 'ease-in-out',
+                      },
+                    )
+                    return () => animation.cancel()
+                  }}
+                />
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      )}
       <form
         className="mt-10 flex flex-col gap-6 rounded-2xl border bg-card p-5 sm:p-7"
         onSubmit={(event) => {
