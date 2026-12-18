@@ -7,6 +7,10 @@ const title = `Roast My CV: Free, Funny Resume Feedback | ${site.name}`
 const description =
   'Get an AI roast in English or Hinglish based on your own CV. Free, no sign-up.'
 
+const preview = `${site.url}/roast-my-cv.png`
+const previewAlt =
+  'Shortlist Roast my CV in English or Hinglish, with a sample score of 91 out of 100'
+
 const faqs = [
   {
     q: 'Is the roast mean?',
@@ -18,7 +22,7 @@ const faqs = [
   },
   {
     q: 'Will you keep my resume?',
-    a: 'Shortlist processes your CV in memory. We send the text to OpenAI after masking common email and phone formats. Other personal details may remain. Sharing sends only your score, roast level and page link.',
+    a: 'Shortlist processes your CV in memory. We send the text to OpenAI after masking common email and phone formats. Other personal details may remain. The verdict image includes your score, roast level, title and AI verdict. Review it before sharing. The longer paragraph stays out of the image.',
   },
   {
     q: 'How do I fix what the roast found?',
@@ -41,6 +45,10 @@ export const Route = createFileRoute('/_site/roast-my-cv')({
     meta: [
       { title },
       { name: 'description', content: description },
+      { property: 'og:image', content: preview },
+      { property: 'og:image:alt', content: previewAlt },
+      { name: 'twitter:image', content: preview },
+      { name: 'twitter:image:alt', content: previewAlt },
       { property: 'og:title', content: title },
       { property: 'og:description', content: description },
       { property: 'og:url', content: `${site.url}/roast-my-cv` },

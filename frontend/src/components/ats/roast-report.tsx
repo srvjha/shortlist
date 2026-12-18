@@ -20,6 +20,13 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import type { AtsReport } from '@/lib/api/types'
 import { levels } from '@/lib/roast'
@@ -153,9 +160,52 @@ export function RoastReport({
   report: AtsReport
   onReset: () => void
 }) {
+  const card = useRef<HTMLElement>(null)
+  const [image, setImage] = useState<{ url: string; file: File }>()
+  const [preparing, setPreparing] = useState(false)
+  const [copied, setCopied] = useState(false)
   const roast = report.roast
   if (!roast) return null
   const shareText = `${emoji ? levels[heat][2] + ' ' : ''}My resume got roasted (${levels[heat][0]}): ${report.score}/100. Roast yours, free:`
+
+  async function prepareCard() {
+    setPreparing(true)
+    setCopied(false)
+    try {
+      const { toPng } = await import('html-to-image')
+      await document.fonts.ready
+      if (!card.current) return
+      const url = await toPng(card.current, {
+        pixelRatio: 2,
+        preferredFontFormat: 'woff2',
+      })
+      const blob = await fetch(url).then((response) => response.blob())
+      setImage({
+        url,
+        file: new File([blob], 'shortlist-verdict.png', { type: 'image/png' }),
+      })
+    } catch {
+      toast.error('Could not create the verdict image. Please try again.')
+    } finally {
+      setPreparing(false)
+    }
+  }
+
+  async function copyCard() {
+    if (!image) return
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'image/png': image.file,
+        }),
+      ])
+      setCopied(true)
+    } catch {
+      toast.error(
+        'Could not copy the image. Download the PNG and attach it on X.',
+      )
+    }
+  }
 
   async function share() {
     // Desktop Firefox has no share sheet, so it copies instead.
@@ -184,7 +234,10 @@ export function RoastReport({
         </Button>
       </div>
 
-      <figure className="relative overflow-hidden rounded-2xl border bg-card p-6 sm:p-8">
+      <figure
+        ref={card}
+        className="relative overflow-hidden rounded-2xl border bg-card p-6 sm:p-8"
+      >
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
           <div
             aria-hidden
@@ -223,15 +276,80 @@ export function RoastReport({
           <Share2Icon data-icon="inline-start" />
           Share the roast
         </Button>
-        <Button asChild variant="outline" className="h-11">
-          <a
-            href={`https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(pageUrl)}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Post on X
-          </a>
+        <Button
+          variant="outline"
+          className="h-11"
+          onClick={prepareCard}
+          disabled={preparing}
+        >
+          {preparing ? 'Preparing image...' : 'Post on X'}
         </Button>
+        <Dialog
+          open={Boolean(image)}
+          onOpenChange={(open) => {
+            if (!open) setImage(undefined)
+          }}
+        >
+          <DialogContent className="sm:max-w-xl">
+            <DialogHeader>
+              <DialogTitle>Share your verdict on X</DialogTitle>
+              <DialogDescription>
+                Copy the image and paste it into your post, or download the PNG
+                and attach it on X.
+              </DialogDescription>
+            </DialogHeader>
+            {image && (
+              <img
+                src={image.url}
+                alt="Your score and AI verdict"
+                className="max-h-[50vh] w-full object-contain"
+              />
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={copyCard}>
+                {copied ? 'Image copied' : 'Copy image'}
+              </Button>
+              <Button asChild variant="outline">
+                <a href={image?.url} download={image?.file.name}>
+                  Download PNG
+                </a>
+              </Button>
+              {image &&
+                (navigator as Partial<Navigator>).canShare?.({
+                  files: [image.file],
+                }) && (
+                  <Button
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        await navigator.share({
+                          files: [image.file],
+                          text: shareText,
+                          url: pageUrl,
+                        })
+                      } catch (error) {
+                        if (!(
+                          error instanceof Error && error.name === 'AbortError'
+                        ))
+                          toast.error('Download the PNG and attach it on X.')
+                      }
+                    }}
+                  >
+                    Share image
+                  </Button>
+                )}
+              <Button asChild>
+                <a
+                  href={`https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(pageUrl)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open X
+                </a>
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
 
       <p className="text-sm text-muted-foreground">
