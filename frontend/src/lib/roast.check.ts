@@ -37,8 +37,8 @@ const report: AtsReport = {
   stats: { words: 400, bullets: 10, sections: [], quantifiedBullets: 0 },
 }
 
-const mild = roastOf(report, 'mild')
-const spicy = roastOf(report, 'spicy')
+const mild = roastOf(report, 'soft')
+const spicy = roastOf(report, 'funny')
 
 // Fails first, gaps never roasted, passes counted, the check's own fix kept.
 assert.deepEqual(
@@ -50,7 +50,7 @@ assert.equal(spicy.burns[0].fix, 'quantified fix')
 assert.notEqual(mild.burns[0].joke, spicy.burns[0].joke)
 assert.ok(spicy.burns[2].joke.length > 0, 'unknown checks get a fallback')
 assert.equal(spicy.label, 'Well done (not a compliment)')
-assert.equal(roastOf({ ...report, score: 0 }, 'mild').label, 'Extra crispy')
+assert.equal(roastOf({ ...report, score: 0 }, 'soft').label, 'Extra crispy')
 
 // House style: no em dashes in any line.
 const source = await import('node:fs').then((fs) =>
@@ -59,3 +59,18 @@ const source = await import('node:fs').then((fs) =>
 assert.ok(!source.includes('—'), 'no em dashes')
 
 console.log('roast ok')
+const ai = {
+  ...report,
+  roast: { heat: 'ultra' as const, jokes: { quantified: 'Test punchline' } },
+}
+assert.equal(roastOf(ai, 'ultra', false).burns[0].joke, 'Test punchline')
+assert.notEqual(roastOf(ai, 'harsh', false).burns[0].joke, 'Test punchline')
+assert.equal(
+  new Set(
+    (['soft', 'harsh', 'funny', 'ultra'] as const).map(
+      (h) => roastOf(report, h, false).burns[0].joke,
+    ),
+  ).size,
+  4,
+)
+assert.match(roastOf(ai, 'ultra', true).verdict, /🔥/)

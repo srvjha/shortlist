@@ -9,7 +9,8 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { AiReview } from '@/components/ats/ai-review'
 import { AtsReport } from '@/components/ats/ats-report'
-import { RoastReport } from '@/components/ats/roast-report'
+import type { Heat } from '@/lib/roast'
+import { RoastOptions, RoastReport } from '@/components/ats/roast-report'
 import { ScanProgress, scanSteps, stepMs } from '@/components/ats/scan-progress'
 import { Button } from '@/components/ui/button'
 import {
@@ -241,6 +242,16 @@ function TailorCta({
 // the roast, which reads the same report as jokes.
 export function AtsChecker({ roast = false }: { roast?: boolean }) {
   const { data: session } = useSession()
+  const [heat, setHeat] = useState<Heat>('funny')
+  const [emoji, setEmoji] = useState(true)
+  const options = roast && (
+    <RoastOptions
+      heat={heat}
+      emoji={emoji}
+      setHeat={setHeat}
+      setEmoji={setEmoji}
+    />
+  )
   const [tab, setTab] = useState<'pdf' | 'text'>('pdf')
   const [file, setFile] = useState<
     | ({ name: string; sizeBytes: number } & Awaited<
@@ -278,6 +289,7 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
           api.POST('/v1/ats-reports', {
             body: {
               text,
+              ...(roast && { roastHeat: heat }),
               ...(tab === 'pdf' &&
                 file && {
                   items: file.items,
@@ -366,7 +378,16 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
         >
           Your roast
         </h2>
-        <RoastReport report={check.data} onReset={() => check.reset()} />
+        {options}
+        <RoastReport
+          heat={heat}
+          emoji={emoji}
+          report={check.data}
+          onReset={() => {
+            setHeat('funny')
+            check.reset()
+          }}
+        />
         <TailorCta signedIn={Boolean(session)} />
       </section>
     )
@@ -428,6 +449,7 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
           if (text.length >= minChars && !pastedError) check.mutate()
         }}
       >
+        {options}
         <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
           <TabsList aria-label="How to add your resume">
             <TabsTrigger value="pdf">Upload PDF</TabsTrigger>

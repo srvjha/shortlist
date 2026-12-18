@@ -1,3 +1,4 @@
+import { writeRoast } from "./ai-roast.js";
 import { Router } from "express";
 import { track, trackServer } from "../../lib/analytics.js";
 import { NotFoundError } from "../../lib/errors.js";
@@ -119,6 +120,7 @@ atsRouter.post(
       jobDescription && user && !("isAnonymous" in user && user.isAnonymous === true)
         ? await withAiMatch(scored, { userId: user.id, resumeText: resumeText({ text }), jobText: jobDescription })
         : scored;
+    if (req.body.roastHeat && !jobDescription) report.roast = await writeRoast(report, req.body.roastHeat);
     trackServer("ats_report_created", {
       source: "public",
       score: report.score,

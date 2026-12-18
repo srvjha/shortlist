@@ -19931,6 +19931,15 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "roastHeat": {
+                    "type": "string",
+                    "enum": [
+                      "soft",
+                      "harsh",
+                      "funny",
+                      "ultra"
+                    ]
+                  },
                   "text": {
                     "type": "string",
                     "minLength": 200,
@@ -28888,6 +28897,34 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100
+          },
+          "roast": {
+            "type": "object",
+            "properties": {
+              "heat": {
+                "type": "string",
+                "enum": [
+                  "soft",
+                  "harsh",
+                  "funny",
+                  "ultra"
+                ]
+              },
+              "jokes": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "heat",
+              "jokes"
+            ],
+            "additionalProperties": false
           },
           "grade": {
             "type": "string",

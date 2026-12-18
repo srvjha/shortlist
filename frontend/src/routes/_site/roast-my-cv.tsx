@@ -10,11 +10,11 @@ const description =
 const faqs = [
   {
     q: 'Is the roast mean?',
-    a: 'It roasts the writing, never the person. No jokes about your name, looks, college, marks, family or gaps between jobs. Pick Mild if you want it gentle, Spicy if you can take it.',
+    a: 'It roasts the writing, never the person. No jokes about your name, looks, college, marks, family or gaps between jobs. Choose Soft, Harsh, Funny or Ultra Roast. Ultra Roast uses strong language and asks for confirmation.',
   },
   {
     q: 'Are the jokes made up by AI?',
-    a: 'No. The resume is checked with the same fixed rules as our free ATS checker, so the same resume always gets the same score. Each problem it finds comes with a joke and the real fix.',
+    a: 'Our ATS checker sets the score and fixes. OpenAI can write jokes for up to six flagged checks using only their names and your chosen tone. We use prewritten jokes for the rest, when you switch tones after scoring or when AI is unavailable.',
   },
   {
     q: 'Will you keep my resume?',
@@ -63,9 +63,9 @@ function RoastPage() {
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
           Roast my CV
         </h1>
-        <p className="mt-4 text-lg text-muted-foreground">
-          Upload your resume and we will roast it, kindly or not. Every joke
-          comes with a real fix. Free, no sign up.
+        <p className="mx-auto mt-4 max-w-xl text-balance text-lg text-muted-foreground">
+          Choose your roast and upload your CV for free. Every punchline comes
+          with a fix. No sign-up needed.
         </p>
       </div>
       <AtsChecker roast />

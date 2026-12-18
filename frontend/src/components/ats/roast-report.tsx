@@ -1,28 +1,109 @@
 import { Link } from '@tanstack/react-router'
-import { FlameIcon, RotateCcwIcon, Share2Icon, WrenchIcon } from 'lucide-react'
-import { useState } from 'react'
+import {
+  FeatherIcon,
+  FlameIcon,
+  DramaIcon,
+  ZapIcon,
+  RotateCcwIcon,
+  Share2Icon,
+  WrenchIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Switch } from '@/components/ui/switch'
 import type { AtsReport } from '@/lib/api/types'
-import { roastOf } from '@/lib/roast'
+import { levels, roastOf } from '@/lib/roast'
 import type { Heat } from '@/lib/roast'
 import { site } from '@/lib/site'
 import { toast } from '@/lib/toast'
 
 const pageUrl = `${site.url}/roast-my-cv`
 
+const icons = {
+  soft: FeatherIcon,
+  harsh: ZapIcon,
+  funny: DramaIcon,
+  ultra: FlameIcon,
+}
+
+export function RoastOptions({
+  heat,
+  emoji,
+  setHeat,
+  setEmoji,
+}: {
+  heat: Heat
+  emoji: boolean
+  setHeat: (level: Heat) => void
+  setEmoji: (enabled: boolean) => void
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="sr-only">Roast level</legend>
+      <div className="mb-3 flex items-center justify-between">
+        <span className="font-serif text-xl font-semibold">
+          Pick your roast
+        </span>
+        <label className="flex items-center gap-2 text-sm">
+          Emojis <Switch checked={emoji} onCheckedChange={setEmoji} />
+        </label>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {(Object.keys(levels) as Heat[]).map((level) => {
+          const [title, hint] = levels[level]
+          const Icon = icons[level]
+          return (
+            <label
+              key={level}
+              className="relative flex cursor-pointer flex-col gap-1 rounded-xl border p-3 transition-colors hover:bg-muted has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:ring-2 has-focus-visible:ring-ring"
+            >
+              <input
+                className="absolute top-3 right-3 size-4 accent-primary"
+                type="radio"
+                name="roast-level"
+                checked={heat === level}
+                onChange={() => {
+                  if (
+                    level !== 'ultra' ||
+                    window.confirm(
+                      'Are you prepared for it? Ultra Roast uses strong language and ruthless jokes about your CV. Continue?',
+                    )
+                  )
+                    setHeat(level)
+                }}
+              />
+              <Icon
+                aria-hidden
+                className={
+                  level === 'ultra'
+                    ? 'mb-1 size-5 text-orange-600 dark:text-orange-400'
+                    : 'mb-1 size-5 text-primary'
+                }
+              />
+              <span className="font-semibold">{title}</span>
+              <span className="text-xs text-muted-foreground">{hint}</span>
+            </label>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
 // The roast of one ATS report. The card is made to be screenshotted, so it carries the score and jokes,
 // never anything from the resume itself.
 export function RoastReport({
   report,
+  heat,
+  emoji,
   onReset,
 }: {
+  heat: Heat
+  emoji: boolean
   report: AtsReport
   onReset: () => void
 }) {
-  const [heat, setHeat] = useState<Heat>('spicy')
-  const roast = roastOf(report, heat)
-  const shareText = `My resume got roasted: ${roast.score}/100, "${roast.label}". Roast yours, free:`
+  const roast = roastOf(report, heat, emoji)
+  const shareText = `${emoji ? levels[heat][2] + ' ' : ''}My resume got roasted (${levels[heat][0]}): ${roast.score}/100, "${roast.label}". Roast yours, free:`
 
   async function share() {
     // Desktop Firefox has no share sheet, so it copies instead.
@@ -45,27 +126,6 @@ export function RoastReport({
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          value={heat}
-          onValueChange={(value) => value && setHeat(value as Heat)}
-          aria-label="Roast heat"
-        >
-          <ToggleGroupItem
-            value="mild"
-            className="h-11 px-4 data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
-          >
-            Mild
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="spicy"
-            className="h-11 px-4 data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
-          >
-            <FlameIcon aria-hidden data-icon="inline-start" />
-            Spicy
-          </ToggleGroupItem>
-        </ToggleGroup>
         <Button variant="outline" className="h-11" onClick={onReset}>
           <RotateCcwIcon data-icon="inline-start" />
           Roast another resume
@@ -86,7 +146,7 @@ export function RoastReport({
           <figcaption className="flex flex-col gap-2">
             <p className="sr-only">Score {roast.score} out of 100.</p>
             <p className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-              Roast verdict
+              {levels[heat][0]} verdict
             </p>
             <p className="font-serif text-3xl font-semibold tracking-tight">
               {roast.label}
@@ -125,7 +185,7 @@ export function RoastReport({
         </h2>
         {roast.burns.length === 0 && (
           <p className="text-muted-foreground">
-            Every check passed. We are as disappointed as you are proud.
+            No roastable issues found. We are as disappointed as you are proud.
           </p>
         )}
         <ol className="flex flex-col gap-3">
