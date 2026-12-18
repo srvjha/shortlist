@@ -22,7 +22,7 @@ import {
 import { api, errorMessage, unwrap } from '@/lib/api/client'
 import { insightsQuery, meQuery } from '@/lib/api/queries'
 import type { Analytics, Insights } from '@/lib/api/types'
-import { saveBlob } from '@/lib/download'
+import { csvCell, saveBlob } from '@/lib/download'
 import { cn } from '@/lib/utils'
 
 type Range = 7 | 30 | 90
@@ -315,13 +315,6 @@ function Sparkline({
       ))}
     </div>
   )
-}
-
-const csvCell = (value: string | null) => {
-  const text = value ?? ''
-  // A leading = + - or @ makes spreadsheets run the cell as a formula.
-  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text
-  return `"${safe.replaceAll('"', '""')}"`
 }
 
 function ExportButton({ days }: { days: Range }) {

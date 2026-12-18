@@ -17,6 +17,8 @@ import {
   adminUserListResponse,
   adminUserParams,
   adminUserResponse,
+  adminUserExportQuery,
+  adminUserExportResponse,
   adminUsersQuery,
   createAdminSubscriptionBody,
   updateAdminUserBody,
@@ -39,6 +41,14 @@ adminRouter.get(
   "/admin/users",
   ...validated({ query: adminUsersQuery }, async (req, res) => {
     sendData(res, adminUserListResponse, await admin.listUsers(req.query));
+  }),
+);
+
+// Before /admin/users/:userId, so "export" isn't read as a user id.
+adminRouter.get(
+  "/admin/users/export",
+  ...validated({ query: adminUserExportQuery }, async (req, res) => {
+    sendData(res, adminUserExportResponse, await admin.exportUsers(req.query));
   }),
 );
 

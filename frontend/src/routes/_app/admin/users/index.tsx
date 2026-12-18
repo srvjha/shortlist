@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { SearchIcon } from 'lucide-react'
+import { DownloadIcon, SearchIcon } from 'lucide-react'
 import { useState } from 'react'
 import { z } from 'zod'
 import {
@@ -36,10 +36,13 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useDebouncedEffect } from '@/hooks/use-debounced-effect'
+import { api, errorMessage, unwrap } from '@/lib/api/client'
 import { adminUsersQuery } from '@/lib/api/queries'
 import type { AdminUserList } from '@/lib/api/types'
 import { formatDate, formatNumber, initials, timeAgo } from '@/lib/format'
 import { site } from '@/lib/site'
+import { csvCell, saveBlob } from '@/lib/download'
+import { toast } from '@/lib/toast'
 
 const search = z.object({
   q: z.string().optional(),
@@ -66,6 +69,53 @@ export const Route = createFileRoute('/_app/admin/users/')({
 })
 
 const ALL = 'all'
+
+type Filters = Omit<z.infer<typeof search>, 'page'>
+
+// Downloads everyone matching the current filters, with what each has done, for writing to them one by one.
+function ExportButton(filters: Filters) {
+  const download = useMutation({
+    mutationFn: async () => {
+      const users = await unwrap(
+        api.GET('/v1/admin/users/export', { params: { query: filters } }),
+      )
+      const rows = users.map((user) =>
+        [
+          user.name,
+          user.email,
+          user.plan,
+          new Date(user.createdAt).toISOString().slice(0, 10),
+          user.lastActiveAt
+            ? new Date(user.lastActiveAt).toISOString().slice(0, 10)
+            : null,
+          user.resumes,
+          user.jobs,
+          user.tailored,
+        ]
+          .map(csvCell)
+          .join(','),
+      )
+      const header =
+        'Name,Email,Plan,Signed up (UTC),Last active (UTC),Resumes,Jobs added,Tailored'
+      saveBlob(
+        new Blob([[header, ...rows].join('\n')], { type: 'text/csv' }),
+        `${site.name.toLowerCase()}-users.csv`,
+      )
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  })
+
+  return (
+    <Button
+      variant="outline"
+      onClick={() => download.mutate()}
+      disabled={download.isPending}
+    >
+      <DownloadIcon />
+      {download.isPending ? 'Preparing…' : 'Download CSV'}
+    </Button>
+  )
+}
 
 function UsersPage() {
   const { q, plan, status, page } = Route.useSearch()
@@ -140,6 +190,7 @@ function UsersPage() {
             <SelectItem value="guest">Guests</SelectItem>
           </SelectContent>
         </Select>
+        <ExportButton q={q} plan={plan} status={status} />
       </div>
 
       <QueryView query={users}>

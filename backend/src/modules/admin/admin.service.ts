@@ -314,20 +314,30 @@ export async function getOverview(days: number, timeZone: string) {
 
 const PAGE_SIZE = 25;
 
-export async function listUsers(query: {
+type UserFilters = {
   q?: string | undefined;
   plan?: "free" | "season_pass" | "pro" | "lifetime" | undefined;
   status?: "active" | "suspended" | "guest" | undefined;
-  page: number;
-}) {
+};
+
+function usersWhere(query: UserFilters) {
   const search = query.q ? `%${query.q.replace(/[%_\\]/g, "\\$&")}%` : null;
-  const where = and(
+  return and(
     search ? or(ilike(users.name, search), ilike(users.email, search), ilike(users.username, search)) : undefined,
     query.plan ? eq(users.plan, query.plan) : undefined,
     query.status === "suspended" ? isNotNull(users.suspendedAt) : undefined,
     query.status === "guest" ? eq(users.isAnonymous, true) : eq(users.isAnonymous, false),
     query.status === "active" ? isNull(users.suspendedAt) : undefined,
   );
+}
+
+const resumeCount =
+  sql<number>`(select count(*) from ${resumes} where ${resumes.userId} = ${outer("users", "id")} and ${resumes.deletedAt} is null)`.mapWith(
+    Number,
+  );
+
+export async function listUsers(query: UserFilters & { page: number }) {
+  const where = usersWhere(query);
 
   const [[total], rows] = await Promise.all([
     db.select({ count: count() }).from(users).where(where),
@@ -346,10 +356,7 @@ export async function listUsers(query: {
         planEndsAt: planEndsOf,
         planPaid: planPaidOf,
         providers: providersOf,
-        resumes:
-          sql<number>`(select count(*) from ${resumes} where ${resumes.userId} = ${outer("users", "id")} and ${resumes.deletedAt} is null)`.mapWith(
-            Number,
-          ),
+        resumes: resumeCount,
         aiRuns: sql<number>`(select count(*) from ${aiRuns} where ${aiRuns.userId} = ${outer("users", "id")})`.mapWith(
           Number,
         ),
@@ -371,6 +378,28 @@ export async function listUsers(query: {
     pageSize: PAGE_SIZE,
     total: total?.count ?? 0,
   };
+}
+
+// Every user matching the list's filters, for a spreadsheet of who to write to and what they've done so far.
+export async function exportUsers(query: UserFilters) {
+  const rows = await db
+    .select({
+      name: users.name,
+      email: users.email,
+      plan: users.plan,
+      createdAt: users.createdAt,
+      lastActiveAt: lastActiveOf,
+      resumes: resumeCount,
+      jobs: sql<number>`(select count(*) from ${jobs} where ${jobs.userId} = ${outer("users", "id")})`.mapWith(Number),
+      tailored:
+        sql<number>`(select count(*) from ${aiRuns} where ${aiRuns.userId} = ${outer("users", "id")} and ${aiRuns.step} = 'rewrite' and ${aiRuns.status} = 'succeeded')`.mapWith(
+          Number,
+        ),
+    })
+    .from(users)
+    .where(usersWhere(query))
+    .orderBy(desc(users.createdAt));
+  return rows.map((row) => ({ ...row, lastActiveAt: row.lastActiveAt ? new Date(row.lastActiveAt) : null }));
 }
 
 export async function getUser(userId: string) {
