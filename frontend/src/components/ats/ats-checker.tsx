@@ -1,7 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
-  ChartLineIcon,
   DownloadIcon,
   RotateCcwIcon,
   ShieldCheckIcon,
@@ -9,6 +8,7 @@ import {
 } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useEffect, useRef, useState } from 'react'
+import { LogoMark } from '@/components/brand/logo'
 import { AiReview } from '@/components/ats/ai-review'
 import { AtsReport } from '@/components/ats/ats-report'
 import type { Heat, Language } from '@/lib/roast'
@@ -245,7 +245,7 @@ function TailorCta({
 export function AtsChecker({ roast = false }: { roast?: boolean }) {
   const { data: session } = useSession()
   const [heat, setHeat] = useState<Heat>('funny')
-  const [emoji, setEmoji] = useState(true)
+  const [emoji, setEmoji] = useState(false)
   const [language, setLanguage] = useState<Language>('English')
   const [tab, setTab] = useState<'pdf' | 'text'>('pdf')
   const [file, setFile] = useState<
@@ -463,25 +463,21 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
         <Dialog.Root open>
           <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-50 bg-black/75" />
-            <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white px-8 pt-8 pb-14 text-center text-gray-900 shadow-xl outline-none">
-              <ChartLineIcon
-                aria-hidden
-                strokeWidth={3}
-                className="mx-auto mb-4 size-10 text-orange-500"
-              />
+            <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-card px-8 pt-8 pb-14 text-center text-card-foreground shadow-xl outline-none">
+              <LogoMark className="mx-auto mb-4 size-10" />
               <Dialog.Title className="font-sans text-2xl font-bold">
                 Roasting Your CV...
               </Dialog.Title>
-              <Dialog.Description className="mt-2 text-gray-600">
+              <Dialog.Description className="mt-2 text-muted-foreground">
                 Writing your {language} roast...
               </Dialog.Description>
               <div
                 role="progressbar"
                 aria-label="Roasting your CV"
-                className="mt-6 h-3 overflow-hidden rounded-full bg-gray-200"
+                className="mt-6 h-3 overflow-hidden rounded-full bg-muted"
               >
                 <div
-                  className="h-full w-1/3 rounded-full bg-linear-to-r from-orange-500 to-red-600 motion-reduce:mx-auto"
+                  className="h-full w-1/3 rounded-full bg-primary motion-reduce:mx-auto"
                   ref={(bar) => {
                     if (
                       !bar ||

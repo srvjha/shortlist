@@ -8,6 +8,18 @@ import {
   Share2Icon,
   WrenchIcon,
 } from 'lucide-react'
+import { useState, useRef } from 'react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import type { AtsReport } from '@/lib/api/types'
@@ -40,6 +52,8 @@ export function RoastOptions({
   setHeat: (level: Heat) => void
   setEmoji: (enabled: boolean) => void
 }) {
+  const [confirmUltra, setConfirmUltra] = useState(false)
+  const ultraInput = useRef<HTMLInputElement>(null)
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">Roast level</legend>
@@ -65,14 +79,10 @@ export function RoastOptions({
                 type="radio"
                 name="roast-level"
                 checked={heat === level}
+                ref={level === 'ultra' ? ultraInput : undefined}
                 onChange={() => {
-                  if (
-                    level !== 'ultra' ||
-                    window.confirm(
-                      'Are you prepared for it? Ultra Roast uses strong language and ruthless jokes about your CV. Continue?',
-                    )
-                  )
-                    setHeat(level)
+                  if (level === 'ultra') setConfirmUltra(true)
+                  else setHeat(level)
                 }}
               />
               <Icon
@@ -105,6 +115,31 @@ export function RoastOptions({
           ))}
         </div>
       </div>
+      <AlertDialog open={confirmUltra} onOpenChange={setConfirmUltra}>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            ultraInput.current?.focus()
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogMedia>
+              <FlameIcon aria-hidden />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Ready for Ultra Roast?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Expect strong language and ruthless jokes about your CV. Every
+              burn still comes with a fix.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => setHeat('ultra')}>
+              Bring the heat
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </fieldset>
   )
 }

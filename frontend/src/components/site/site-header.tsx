@@ -17,9 +17,9 @@ const nav = [
   { to: '/templates', label: 'Templates' },
   { to: '/resume-format', label: 'Resume formats' },
   { to: '/ats-checker', label: 'ATS checker' },
+  { to: '/roast-my-cv', label: 'Roast my CV' },
   { to: '/guides', label: 'Guides' },
   { to: '/pricing', label: 'Pricing' },
-  { to: '/docs', label: 'Docs' },
 ] as const
 
 export function SiteHeader() {
