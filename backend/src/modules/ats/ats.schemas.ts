@@ -17,7 +17,7 @@ const textItem = z.object({
   bold: z.boolean().optional(),
 });
 
-export const roastHeat = z.enum(["soft", "harsh", "funny", "ultra"]);
+export const roastHeat = z.enum(["soft", "funny", "ultra"]);
 
 export const roastLanguage = z.enum(["English", "Hinglish"]);
 export const roastOutput = z.object({

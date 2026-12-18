@@ -42,3 +42,17 @@ it("retries an English Ultra Roast when Hinglish is selected and never returns t
   generateObject.mockResolvedValueOnce(wrong);
   await expect(writeRoast("Skills and projects", "ultra", "English")).resolves.toEqual(wrong.object);
 });
+
+it("allows project metrics in the detail paragraph only", async () => {
+  const overall = {
+    label: "Spreadsheet Theatre",
+    verdict: "The whole CV reads like a spreadsheet.",
+    paragraph: "Queue Lens claims 18 teams.",
+  };
+  generateObject.mockResolvedValueOnce({ object: overall });
+  await writeRoast(overall.paragraph, "ultra", "English");
+  const { schema } = generateObject.mock.lastCall![0];
+  expect(schema.safeParse(overall).success).toBe(true);
+  expect(schema.safeParse({ ...overall, verdict: overall.paragraph }).success).toBe(false);
+  expect(schema.safeParse({ ...overall, label: "18 Teams" }).success).toBe(false);
+});

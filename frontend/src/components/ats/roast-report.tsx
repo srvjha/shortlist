@@ -3,7 +3,6 @@ import {
   FeatherIcon,
   FlameIcon,
   DramaIcon,
-  ZapIcon,
   RotateCcwIcon,
   Share2Icon,
 } from 'lucide-react'
@@ -38,7 +37,6 @@ const pageUrl = `${site.url}/roast-my-cv`
 
 const icons = {
   soft: FeatherIcon,
-  harsh: ZapIcon,
   funny: DramaIcon,
   ultra: FlameIcon,
 }
@@ -71,17 +69,17 @@ export function RoastOptions({
           Emojis <Switch checked={emoji} onCheckedChange={setEmoji} />
         </label>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-3">
         {(Object.keys(levels) as Heat[]).map((level) => {
           const [title, hint] = levels[level]
           const Icon = icons[level]
           return (
             <label
               key={level}
-              className="relative flex cursor-pointer flex-col gap-1 rounded-xl border p-3 transition-colors hover:bg-muted has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:ring-2 has-focus-visible:ring-ring"
+              className="relative flex cursor-pointer items-center gap-3 rounded-xl border p-3 pr-10 sm:flex-col sm:items-start sm:gap-1 sm:pr-3 transition-colors hover:bg-muted has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:ring-2 has-focus-visible:ring-ring"
             >
               <input
-                className="absolute top-3 right-3 size-4 accent-primary"
+                className="absolute top-1/2 right-3 size-4 -translate-y-1/2 accent-primary sm:top-3 sm:translate-y-0"
                 type="radio"
                 name="roast-level"
                 checked={heat === level}
@@ -95,8 +93,8 @@ export function RoastOptions({
                 aria-hidden
                 className={
                   level === 'ultra'
-                    ? 'mb-1 size-5 text-orange-600 dark:text-orange-400'
-                    : 'mb-1 size-5 text-primary'
+                    ? 'size-5 shrink-0 sm:mb-1 text-orange-600 dark:text-orange-400'
+                    : 'size-5 shrink-0 sm:mb-1 text-primary'
                 }
               />
               <span className="font-semibold">{title}</span>

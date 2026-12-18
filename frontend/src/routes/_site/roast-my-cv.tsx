@@ -14,7 +14,7 @@ const previewAlt =
 const faqs = [
   {
     q: 'Is the roast mean?',
-    a: 'It roasts the writing, never the person. No jokes about your name, looks, college, marks, family or gaps between jobs. Choose Soft, Harsh, Funny or Ultra Roast. Ultra Roast uses strong language and asks for confirmation.',
+    a: 'It roasts the writing, never the person. No jokes about your name, looks, college, marks, family or gaps between jobs. Choose Soft, Funny or Ultra Roast. Ultra Roast uses strong language and asks for confirmation.',
   },
   {
     q: 'Are the jokes made up by AI?',

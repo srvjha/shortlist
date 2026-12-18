@@ -6292,7 +6292,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        roastHeat?: "soft" | "harsh" | "funny" | "ultra";
+                        roastHeat?: "soft" | "funny" | "ultra";
                         /** @enum {string} */
                         roastLanguage?: "English" | "Hinglish";
                         text: string;

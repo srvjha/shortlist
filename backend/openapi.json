@@ -19935,7 +19935,6 @@
                     "type": "string",
                     "enum": [
                       "soft",
-                      "harsh",
                       "funny",
                       "ultra"
                     ]
