@@ -1,0 +1,129 @@
+SHORTLIST INCIDENT NOTE: 18 Nov 2026
+"Request validation failed" on download, then "The LaTeX doesn't compile"
+=========================================================================
+
+WHO WAS HIT
+A user (Purnima) reported both problems on the same resume
+(/resumes/8d659a63-3974-4b42-9804-f7f824905858, Jake template, form mode).
+She did nothing wrong. Both problems were ours.
+
+
+PROBLEM 1: "Request validation failed" when downloading the PDF
+-----------------------------------------------------------------
+
+What she saw
+  Clicking Download PDF showed "Request validation failed"
+  (VALIDATION_ERROR, 400, on POST /v1/resumes/:id/versions).
+
+Why it happened
+  1. The editor let her type values the server refuses to save:
+       - a link without https://, like linkedin.com/in/you
+       - an "Add link" row left empty
+       - a half typed email, or a blank section title
+  2. From that moment, every autosave failed. The only sign was a small
+     "Couldn't save" label. Her edits after 16:27 UTC were never saved.
+  3. On 4 Nov we made Download save the latest edits first, so the file
+     matches the screen. That was right, but it turned a silent failed
+     save into a blocked download with a vague message.
+
+  Her saved versions were all valid. The bad value was only in what she
+  typed after her last good save.
+
+The fix (live on 18 Nov)
+  - 2fb316c: before saving, the editor fills in https:// (or mailto: for an
+    email typed into a link), drops empty link rows and treats a cleared
+    email as no email. Works on the resume editor and the profile page.
+  - When a save still can't work, the status says what to fix, for example
+    "Couldn't save: finish your email address", and so does a blocked
+    download.
+  - 5845a40: the same clean up for the live preview, which was failing with
+    400 for the same reason.
+
+
+PROBLEM 2: "The LaTeX doesn't compile. Compilation took too long"
+-------------------------------------------------------------------
+
+What she saw
+  The preview showed "Compilation took too long and was stopped".
+
+Why it happened
+  1. We stop any compile after 20 seconds, so a bad template can't hang.
+  2. Our compiles were already slow: a blank one line document takes 5 to
+     8 seconds, because Tectonic runs LaTeX twice and loads a large font
+     and package set each time.
+  3. Around 13 to 15 Nov they got much slower:
+       8 to 11 Nov   median 5 to 7 s    none over 18 s
+       15 Nov        median 15 s        6 of 23 over 18 s
+       18 Nov        median 17 s        14 of 33 over 18 s
+     Her resume took 17 to 22 seconds, so some compiles finished and some
+     were stopped.
+  4. The cause is the VPS's CPU itself running slower at times. A fixed
+     piece of work (the same loop, 16 runs over 2.5 minutes) took anywhere
+     from 1.0 to 3.7 seconds, and the CPU time grew with it, so the program
+     was not waiting, the processor was simply slower. The same blank
+     document compiled in 1.3 s at one moment and 4 s a minute later.
+     Contabo VPS plans share physical CPUs with other customers, and
+     Contabo does not report "steal" time, so this is invisible in normal
+     server graphs.
+  5. First suspect was pragati on the same VPS. Measured over 2 minutes,
+     all of pragati uses about half of one core (it had 1 upload in 14
+     days), and the server is about 70% idle. A quick stop/start test of
+     pragati's worker was too small and noisy to prove anything. pragati is
+     not the main cause.
+  6. Compiling LaTeX keeps a full core busy for seconds, so Shortlist feels
+     a slower CPU first.
+
+  Ruled out: her content, the template, missing TeX packages, memory and
+  disk (no swapping, no disk reads during compiles), the compiler's own
+  limits, a broken TeX cache, and pragati as the main cause.
+
+The fix so far (live on 18 Nov)
+  - 5845a40: the compile limit is 45 seconds instead of 20, for both the
+    compiler and the API. Slow compiles now finish instead of failing.
+    (The server's .env.production was changed by hand, backup at
+    .env.production.bak-timeout.)
+
+Still to do
+  - Ask Contabo support about CPU contention on this VPS, or move to a plan
+    with dedicated CPU cores (for example a Contabo VDS or a Hetzner
+    dedicated vCPU server).
+  - Make every compile cheaper: try turning off Tectonic's second LaTeX run
+    for resumes, after checking the PDFs come out the same on all 14
+    templates. That should roughly halve compile time for everyone.
+  - Then put the limit back near 20 to 30 seconds.
+
+
+WHAT TO LEARN
+-------------
+
+1. Never let the UI hold a value the server will refuse.
+   Either clean it on the way in (add https://) or tell the user right
+   there what to fix. A save that fails quietly loses work.
+
+2. A failure the user can't see is worse than one they can.
+   "Couldn't save" in grey was easy to miss. Make failure messages say
+   what is wrong and what to do.
+
+3. Changing one flow can surface an old bug in another.
+   Saving before download was correct, but it exposed the silent save
+   failures. When a change makes something stricter, ask what used to
+   fail quietly behind it.
+
+4. Shared servers share CPU, memory and disk.
+   Several apps on one VPS works when they are idle most of the time.
+   One app that stays busy slows down all the others. CPU-heavy work
+   like LaTeX compiles feels it first.
+
+5. A cheap VPS's CPU is not guaranteed.
+   Shared plans can run several times slower when neighbours are busy.
+   CPU-heavy work needs dedicated cores or room in its time limits.
+
+6. Measure before blaming, and measure enough.
+   pragati looked guilty from one short test of 3 compiles each way. A
+   fixed CPU test repeated 16 times showed the real cause. One small
+   sample with noisy numbers proves nothing.
+
+7. Watch the slow paths, not just the errors.
+   Compile times tripled for days before anyone reported it. An alert
+   when the median compile time goes over about 10 seconds would have
+   caught it early.
