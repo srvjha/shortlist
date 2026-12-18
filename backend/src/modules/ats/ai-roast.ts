@@ -19,10 +19,12 @@ export async function writeRoast(
   text: string,
   heat: z.infer<typeof roastHeat>,
   language: z.infer<typeof roastLanguage> = "English",
+  sections: string[] = [],
 ) {
   const unavailable = new AppError(503, "ROAST_UNAVAILABLE", "The AI could not finish this roast. Please try again.");
   if (!env.OPENAI_API_KEY) throw unavailable;
-  const resume = redact(text, []).text.replace(/\s+/g, " ");
+  const resume = redact(text, []).text;
+  const normalized = resume.replace(/\s+/g, " ");
   try {
     const { object } = await generateObject({
       model: createModel("openai", env.OPENAI_API_KEY, "gpt-5.4-nano"),
@@ -31,24 +33,37 @@ export async function writeRoast(
 Always roast the CV, even a perfect one. Tease oddly precise numbers, grandiose verbs or the presentation of genuine strengths without inventing faults.
 ${voices[heat]}
 ${language === "Hinglish" ? "Write the label, verdict, every joke and every fix in conversational Hindi mixed with English, in Latin letters only. Every field except quote MUST use Roman Hindi sentence structure, even the verdict and fix. Example style: Ye bullet toh poori meeting hai, decision kidhar hai? Fix style: Pehle result likho, phir tool ka naam daalo. Never switch to English-only commentary." : "Write in English."}
-Give a 2-5 word comic title and a punchy one-sentence verdict specific to this CV.
-Write 3 to 5 distinct burns. For each, copy a short exact continuous quote from the original CV unchanged, land a joke that depends on that phrase, then suggest a concrete edit or sharper rewrite preserving the facts. Never fabricate metrics. Vary the topics. Keep each joke and fix under 30 words.
+Give a 2-5 word comic title and a 3-4 sentence opening roast that connects specific details from different parts of this CV.
+Review the entire CV in document order. First cover EVERY substantive section, including the headline, summary, skills, each role, each project, education, certifications, awards, volunteering, publications and custom sections wherever present. Include unlabelled sections. Skip absent sections and private contact details.
+Detected section checklist: ${sections.join(", ") || "infer from the text"}. Use the CV to find any others. Never spend the whole review on the first few jobs.
+Aim for 10-14 distinct burns on a typical CV. Cover every section before adding extra burns on dense roles, individual projects and skills. For sparse CVs prioritize distinct evidence over padding. Group related entries on very long CVs.
+For each burn:
+- section: a short readable section heading. Distinguish separate roles and projects by topic.
+- quote: 3-12 consecutive words copied exactly from that section in the original language. No ellipses, paraphrases or reused excerpts.
+- joke: a 40-65 word comic paragraph. Build from the quoted wording to a specific punchline, then explain what the reader is left wondering. Vary the setups. Check skills against evidence in projects and experience.
+- fix: a 25-45 word actionable edit. Give a concrete rewrite using the CV's facts or identify the exact evidence to add. Never fabricate metrics.
 Avoid em dashes. Never repeat an existing sentence as a fix. Target the document only. No personal attacks, identity jokes, employment gap jokes, slurs, threats, contact info, names, placeholders, emoji or markdown.`,
       prompt: resume,
       providerOptions: { openai: { store: false, strictJsonSchema: true, reasoningEffort: "none" } },
       maxRetries: 1,
-      maxOutputTokens: 1800,
-      abortSignal: AbortSignal.timeout(45000),
+      maxOutputTokens: 6200,
+      abortSignal: AbortSignal.timeout(90000),
     });
     object.burns = object.burns.filter(
-      ({ quote, joke, fix }) => quote.trim() && resume.includes(quote) && joke.trim() && fix.trim(),
+      ({ section, quote, joke, fix }) =>
+        section.trim() && quote.trim() && normalized.includes(quote.replace(/\s+/g, " ")) && joke.trim() && fix.trim(),
     );
     if (!object.burns.length || !object.label.trim() || !object.verdict.trim()) throw unavailable;
     const clean = (value: string) => value.replace(/ *\u2014+ */g, ", ");
     return {
       label: clean(object.label),
       verdict: clean(object.verdict),
-      burns: object.burns.map(({ quote, joke, fix }) => ({ quote, joke: clean(joke), fix: clean(fix) })),
+      burns: object.burns.map(({ section, quote, joke, fix }) => ({
+        section: clean(section),
+        quote,
+        joke: clean(joke),
+        fix: clean(fix),
+      })),
     };
   } catch {
     throw unavailable;

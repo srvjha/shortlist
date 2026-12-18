@@ -240,6 +240,9 @@ export function RoastReport({
         <ol className="flex flex-col gap-3">
           {roast.burns.map((burn, index) => (
             <li key={index} className="rounded-xl border bg-card p-5">
+              <h3 className="mb-3 font-semibold text-primary">
+                {burn.section}
+              </h3>
               <blockquote className="mb-3 border-l-2 pl-3 text-sm text-muted-foreground wrap-anywhere">
                 “{burn.quote}”
               </blockquote>

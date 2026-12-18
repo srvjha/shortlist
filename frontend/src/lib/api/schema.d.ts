@@ -9367,6 +9367,7 @@ export interface components {
                 label: string;
                 verdict: string;
                 burns: {
+                    section: string;
                     quote: string;
                     joke: string;
                     fix: string;

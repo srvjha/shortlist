@@ -120,7 +120,8 @@ atsRouter.post(
       jobDescription && user && !("isAnonymous" in user && user.isAnonymous === true)
         ? await withAiMatch(scored, { userId: user.id, resumeText: resumeText({ text }), jobText: jobDescription })
         : scored;
-    if (req.body.roastHeat) report.roast = await writeRoast(text, req.body.roastHeat, req.body.roastLanguage);
+    if (req.body.roastHeat)
+      report.roast = await writeRoast(text, req.body.roastHeat, req.body.roastLanguage, report.stats.sections);
     trackServer("ats_report_created", {
       source: "public",
       score: report.score,
