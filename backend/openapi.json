@@ -19940,6 +19940,13 @@
                       "ultra"
                     ]
                   },
+                  "roastLanguage": {
+                    "type": "string",
+                    "enum": [
+                      "English",
+                      "Hinglish"
+                    ]
+                  },
                   "text": {
                     "type": "string",
                     "minLength": 200,
@@ -28901,28 +28908,40 @@
           "roast": {
             "type": "object",
             "properties": {
-              "heat": {
-                "type": "string",
-                "enum": [
-                  "soft",
-                  "harsh",
-                  "funny",
-                  "ultra"
-                ]
+              "label": {
+                "type": "string"
               },
-              "jokes": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {
-                  "type": "string"
+              "verdict": {
+                "type": "string"
+              },
+              "burns": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "quote": {
+                      "type": "string"
+                    },
+                    "joke": {
+                      "type": "string"
+                    },
+                    "fix": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "quote",
+                    "joke",
+                    "fix"
+                  ],
+                  "additionalProperties": false
                 }
               }
             },
             "required": [
-              "heat",
-              "jokes"
+              "label",
+              "verdict",
+              "burns"
             ],
             "additionalProperties": false
           },

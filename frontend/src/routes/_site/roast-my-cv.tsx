@@ -5,7 +5,7 @@ import { site } from '@/lib/site'
 
 const title = `Roast My CV: Free, Funny Resume Feedback | ${site.name}`
 const description =
-  'Get your resume roasted for free. Every joke comes with a real fix, picked by the same rules as our ATS checker. No sign up, nothing stored.'
+  'Get an AI roast in English or Hinglish with jokes and practical edits based on your own CV. Free, no sign-up.'
 
 const faqs = [
   {
@@ -14,11 +14,11 @@ const faqs = [
   },
   {
     q: 'Are the jokes made up by AI?',
-    a: 'Our ATS checker sets the score and fixes. OpenAI can write jokes for up to six flagged checks using only their names and your chosen tone. We use prewritten jokes for the rest, when you switch tones after scoring or when AI is unavailable.',
+    a: 'Yes. AI reads your CV and writes a fresh roast and fixes in English or Hinglish. Even a perfect score gets roasted. The ATS checker calculates your score separately.',
   },
   {
     q: 'Will you keep my resume?',
-    a: 'No. A PDF is read in your browser and only its text, with where each piece sits on the page, is sent to be checked. It is scored and then discarded. The share card shows only your score and the jokes, never your resume.',
+    a: 'Shortlist processes your CV in memory. We send the text to OpenAI after masking common email and phone formats. Other personal details may remain. Sharing sends only your score, roast level and page link.',
   },
   {
     q: 'How do I fix what the roast found?',

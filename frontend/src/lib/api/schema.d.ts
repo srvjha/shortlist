@@ -6293,6 +6293,8 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         roastHeat?: "soft" | "harsh" | "funny" | "ultra";
+                        /** @enum {string} */
+                        roastLanguage?: "English" | "Hinglish";
                         text: string;
                         jobDescription?: string;
                         items?: {
@@ -9362,11 +9364,13 @@ export interface components {
         AtsReport: {
             score: number;
             roast?: {
-                /** @enum {string} */
-                heat: "soft" | "harsh" | "funny" | "ultra";
-                jokes: {
-                    [key: string]: string;
-                };
+                label: string;
+                verdict: string;
+                burns: {
+                    quote: string;
+                    joke: string;
+                    fix: string;
+                }[];
             };
             /** @enum {string} */
             grade: "excellent" | "good" | "fair" | "poor";

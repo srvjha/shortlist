@@ -11,8 +11,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import type { AtsReport } from '@/lib/api/types'
-import { levels, roastOf } from '@/lib/roast'
-import type { Heat } from '@/lib/roast'
+import { levels } from '@/lib/roast'
+import type { Heat, Language } from '@/lib/roast'
 import { site } from '@/lib/site'
 import { toast } from '@/lib/toast'
 
@@ -28,11 +28,15 @@ const icons = {
 export function RoastOptions({
   heat,
   emoji,
+  language,
+  setLanguage,
   setHeat,
   setEmoji,
 }: {
   heat: Heat
   emoji: boolean
+  language: Language
+  setLanguage: (value: Language) => void
   setHeat: (level: Heat) => void
   setEmoji: (enabled: boolean) => void
 }) {
@@ -85,12 +89,26 @@ export function RoastOptions({
           )
         })}
       </div>
+      <div className="mt-4 flex items-center justify-between gap-2 text-sm">
+        <span>Roast language</span>
+        <div className="flex rounded-lg bg-muted p-1">
+          {(['English', 'Hinglish'] as const).map((value) => (
+            <button
+              type="button"
+              key={value}
+              aria-pressed={value === language}
+              onClick={() => setLanguage(value)}
+              className="rounded-md px-3 py-2 font-medium aria-pressed:bg-background aria-pressed:shadow-sm"
+            >
+              {value}
+            </button>
+          ))}
+        </div>
+      </div>
     </fieldset>
   )
 }
 
-// The roast of one ATS report. The card is made to be screenshotted, so it carries the score and jokes,
-// never anything from the resume itself.
 export function RoastReport({
   report,
   heat,
@@ -102,8 +120,9 @@ export function RoastReport({
   report: AtsReport
   onReset: () => void
 }) {
-  const roast = roastOf(report, heat, emoji)
-  const shareText = `${emoji ? levels[heat][2] + ' ' : ''}My resume got roasted (${levels[heat][0]}): ${roast.score}/100, "${roast.label}". Roast yours, free:`
+  const roast = report.roast
+  if (!roast) return null
+  const shareText = `${emoji ? levels[heat][2] + ' ' : ''}My resume got roasted (${levels[heat][0]}): ${report.score}/100. Roast yours, free:`
 
   async function share() {
     // Desktop Firefox has no share sheet, so it copies instead.
@@ -139,19 +158,20 @@ export function RoastReport({
             className="flex size-28 shrink-0 -rotate-6 flex-col items-center justify-center rounded-full border-[3px] border-destructive text-destructive"
           >
             <span className="font-serif text-4xl font-semibold leading-none">
-              {roast.score}
+              {report.score}
             </span>
             <span className="text-sm">/100</span>
           </div>
           <figcaption className="flex flex-col gap-2">
-            <p className="sr-only">Score {roast.score} out of 100.</p>
+            <p className="sr-only">Score {report.score} out of 100.</p>
             <p className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-              {levels[heat][0]} verdict
+              {levels[heat][0]} · AI verdict
             </p>
             <p className="font-serif text-3xl font-semibold tracking-tight">
               {roast.label}
             </p>
             <p aria-live="polite" className="text-lg text-muted-foreground">
+              {emoji && levels[heat][2] + ' '}
               {roast.verdict}
             </p>
           </figcaption>
@@ -179,19 +199,19 @@ export function RoastReport({
 
       <section aria-labelledby="burns" className="flex flex-col gap-4">
         <h2 id="burns" className="text-2xl font-semibold tracking-tight">
-          {roast.burns.length === 0
-            ? 'Nothing to roast'
-            : `${roast.burns.length} ${roast.burns.length === 1 ? 'burn' : 'burns'}, each with its fix`}
+          {roast.burns.length} {roast.burns.length === 1 ? 'burn' : 'burns'},
+          each with a fix
         </h2>
-        {roast.burns.length === 0 && (
-          <p className="text-muted-foreground">
-            No roastable issues found. We are as disappointed as you are proud.
-          </p>
-        )}
         <ol className="flex flex-col gap-3">
-          {roast.burns.map((burn) => (
-            <li key={burn.id} className="rounded-xl border bg-card p-5">
-              <p className="font-serif text-lg">{burn.joke}</p>
+          {roast.burns.map((burn, index) => (
+            <li key={index} className="rounded-xl border bg-card p-5">
+              <blockquote className="mb-3 border-l-2 pl-3 text-sm text-muted-foreground wrap-anywhere">
+                “{burn.quote}”
+              </blockquote>
+              <p className="font-serif text-lg">
+                {emoji && ['🎯 ', '👀 ', '🫠 ', '💥 ', '🔥 '][index % 5]}
+                {burn.joke}
+              </p>
               <p className="mt-3 flex gap-2 text-muted-foreground">
                 <WrenchIcon
                   aria-hidden
@@ -206,8 +226,8 @@ export function RoastReport({
           ))}
         </ol>
         <p className="text-sm text-muted-foreground">
-          {roast.survived} {roast.survived === 1 ? 'check' : 'checks'} survived
-          the roast. The full, joke-free breakdown is on the{' '}
+          Your score comes from the ATS checker. The full, joke-free breakdown
+          is on the{' '}
           <Link
             to="/ats-checker"
             className="underline underline-offset-2 hover:text-foreground"

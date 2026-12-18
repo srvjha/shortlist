@@ -9,7 +9,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { AiReview } from '@/components/ats/ai-review'
 import { AtsReport } from '@/components/ats/ats-report'
-import type { Heat } from '@/lib/roast'
+import type { Heat, Language } from '@/lib/roast'
 import { RoastOptions, RoastReport } from '@/components/ats/roast-report'
 import { ScanProgress, scanSteps, stepMs } from '@/components/ats/scan-progress'
 import { Button } from '@/components/ui/button'
@@ -244,14 +244,7 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
   const { data: session } = useSession()
   const [heat, setHeat] = useState<Heat>('funny')
   const [emoji, setEmoji] = useState(true)
-  const options = roast && (
-    <RoastOptions
-      heat={heat}
-      emoji={emoji}
-      setHeat={setHeat}
-      setEmoji={setEmoji}
-    />
-  )
+  const [language, setLanguage] = useState<Language>('English')
   const [tab, setTab] = useState<'pdf' | 'text'>('pdf')
   const [file, setFile] = useState<
     | ({ name: string; sizeBytes: number } & Awaited<
@@ -283,13 +276,16 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
   const check = useMutation({
     // The check itself takes well under a second; a short minimum lets each step be seen
     // instead of the report appearing before the button has visibly done anything.
-    mutationFn: async () => {
+    mutationFn: async (settings: { heat: Heat; language: Language }) => {
       const [report] = await Promise.all([
         unwrap(
           api.POST('/v1/ats-reports', {
             body: {
               text,
-              ...(roast && { roastHeat: heat }),
+              ...(roast && {
+                roastHeat: settings.heat,
+                roastLanguage: settings.language,
+              }),
               ...(tab === 'pdf' &&
                 file && {
                   items: file.items,
@@ -309,8 +305,11 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
             },
           }),
         ),
-        new Promise((resolve) => setTimeout(resolve, steps.length * stepMs)),
+        !roast &&
+          new Promise((resolve) => setTimeout(resolve, steps.length * stepMs)),
       ])
+      if (roast && !report.roast)
+        throw new Error('AI review unavailable. Please try again.')
       return report
     },
   })
@@ -365,7 +364,33 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
     window.print()
   }
 
+  const options = roast && (
+    <RoastOptions
+      heat={heat}
+      emoji={emoji}
+      language={language}
+      setLanguage={(value) => {
+        if (value === language) return
+        setLanguage(value)
+        if (check.data) check.mutate({ heat, language: value })
+      }}
+      setHeat={(value) => {
+        setHeat(value)
+        if (check.data) check.mutate({ heat: value, language })
+      }}
+      setEmoji={setEmoji}
+    />
+  )
   // The form, the scan and the report take turns in one place, so the result appears where the upload was.
+  if (check.isPending && roast)
+    return (
+      <p
+        role="status"
+        className="mx-auto mt-12 flex items-center justify-center gap-3"
+      >
+        <Spinner /> AI is reading your CV and writing your {language} roast…
+      </p>
+    )
   if (check.isPending) return <ScanProgress steps={steps} />
   if (check.data && roast)
     return (
@@ -446,7 +471,8 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
         className="mt-10 flex flex-col gap-6 rounded-2xl border bg-card p-5 sm:p-7"
         onSubmit={(event) => {
           event.preventDefault()
-          if (text.length >= minChars && !pastedError) check.mutate()
+          if (text.length >= minChars && !pastedError)
+            check.mutate({ heat, language })
         }}
       >
         {options}
@@ -569,8 +595,9 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
               aria-hidden
               className="mt-0.5 size-4 shrink-0 text-primary"
             />
-            Your PDF is read in your browser. Only its text and layout are sent,
-            checked and not stored.
+            {roast
+              ? 'OpenAI reviews your CV text to write the roast. We mask common email and phone formats first. Changing the tone or language runs a new review.'
+              : 'Your PDF is read in your browser. Only its text and layout are sent, checked and not stored.'}
           </p>
           {check.isError && (
             <p role="alert" className="text-sm text-destructive">
