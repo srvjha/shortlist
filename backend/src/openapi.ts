@@ -14,6 +14,8 @@ import {
   adminUserListResponse,
   adminUserParams,
   adminUserResponse,
+  adminUserExportQuery,
+  adminUserExportResponse,
   adminUsersQuery,
   createAdminSubscriptionBody,
   updateAdminUserBody,
@@ -720,6 +722,14 @@ const paths: ZodOpenApiPathsObject = {
   },
   "/v1/admin/users": {
     get: op({ summary: "Search users", tag: "Admin", query: adminUsersQuery, response: adminUserListResponse }),
+  },
+  "/v1/admin/users/export": {
+    get: op({
+      summary: "Every user matching the filters, for a spreadsheet",
+      tag: "Admin",
+      query: adminUserExportQuery,
+      response: adminUserExportResponse,
+    }),
   },
   "/v1/admin/users/{userId}": {
     get: op({

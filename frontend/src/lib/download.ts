@@ -34,3 +34,10 @@ export function saveBlob(blob: Blob, name: string) {
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+export const csvCell = (value: string | number | null) => {
+  const text = String(value ?? '')
+  // A leading = + - or @ makes spreadsheets run the cell as a formula.
+  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text
+  return `"${safe.replaceAll('"', '""')}"`
+}

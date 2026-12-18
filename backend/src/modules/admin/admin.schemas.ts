@@ -95,6 +95,21 @@ export const adminUserListResponse = z.object({
   total: int,
 });
 
+export const adminUserExportQuery = adminUsersQuery.omit({ page: true });
+
+export const adminUserExportResponse = z.array(
+  z.object({
+    name: z.string(),
+    email: z.string(),
+    plan,
+    createdAt: z.date(),
+    lastActiveAt: z.date().nullable(),
+    resumes: int,
+    jobs: int,
+    tailored: int,
+  }),
+);
+
 export const adminUserParams = z.object({ userId: z.uuid() });
 export const adminSubscriptionParams = adminUserParams.extend({ subscriptionId: z.uuid() });
 

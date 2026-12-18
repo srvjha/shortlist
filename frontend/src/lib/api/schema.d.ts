@@ -8027,6 +8027,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every user matching the filters, for a spreadsheet */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    plan?: "free" | "season_pass" | "pro" | "lifetime";
+                    status?: "active" | "suspended" | "guest";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                name: string;
+                                email: string;
+                                /** @enum {string} */
+                                plan: "free" | "season_pass" | "pro" | "lifetime";
+                                createdAt: string;
+                                lastActiveAt: string | null;
+                                resumes: number;
+                                jobs: number;
+                                tailored: number;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users/{userId}": {
         parameters: {
             query?: never;
