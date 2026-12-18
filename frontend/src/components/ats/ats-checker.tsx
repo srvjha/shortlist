@@ -1,15 +1,18 @@
 import { useMutation } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
+  ChartLineIcon,
   DownloadIcon,
   RotateCcwIcon,
   ShieldCheckIcon,
   UploadCloudIcon,
 } from 'lucide-react'
+import { Dialog } from 'radix-ui'
 import { useEffect, useRef, useState } from 'react'
 import { AiReview } from '@/components/ats/ai-review'
 import { AtsReport } from '@/components/ats/ats-report'
-import { RoastReport } from '@/components/ats/roast-report'
+import type { Heat, Language } from '@/lib/roast'
+import { RoastOptions, RoastReport } from '@/components/ats/roast-report'
 import { ScanProgress, scanSteps, stepMs } from '@/components/ats/scan-progress'
 import { Button } from '@/components/ui/button'
 import {
@@ -241,6 +244,9 @@ function TailorCta({
 // the roast, which reads the same report as jokes.
 export function AtsChecker({ roast = false }: { roast?: boolean }) {
   const { data: session } = useSession()
+  const [heat, setHeat] = useState<Heat>('funny')
+  const [emoji, setEmoji] = useState(true)
+  const [language, setLanguage] = useState<Language>('English')
   const [tab, setTab] = useState<'pdf' | 'text'>('pdf')
   const [file, setFile] = useState<
     | ({ name: string; sizeBytes: number } & Awaited<
@@ -272,12 +278,16 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
   const check = useMutation({
     // The check itself takes well under a second; a short minimum lets each step be seen
     // instead of the report appearing before the button has visibly done anything.
-    mutationFn: async () => {
+    mutationFn: async (settings: { heat: Heat; language: Language }) => {
       const [report] = await Promise.all([
         unwrap(
           api.POST('/v1/ats-reports', {
             body: {
               text,
+              ...(roast && {
+                roastHeat: settings.heat,
+                roastLanguage: settings.language,
+              }),
               ...(tab === 'pdf' &&
                 file && {
                   items: file.items,
@@ -297,8 +307,11 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
             },
           }),
         ),
-        new Promise((resolve) => setTimeout(resolve, steps.length * stepMs)),
+        !roast &&
+          new Promise((resolve) => setTimeout(resolve, steps.length * stepMs)),
       ])
+      if (roast && !report.roast)
+        throw new Error('AI review unavailable. Please try again.')
       return report
     },
   })
@@ -353,8 +366,24 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
     window.print()
   }
 
-  // The form, the scan and the report take turns in one place, so the result appears where the upload was.
-  if (check.isPending) return <ScanProgress steps={steps} />
+  const options = roast && (
+    <RoastOptions
+      heat={heat}
+      emoji={emoji}
+      language={language}
+      setLanguage={(value) => {
+        if (value === language) return
+        setLanguage(value)
+        if (check.data) check.mutate({ heat, language: value })
+      }}
+      setHeat={(value) => {
+        setHeat(value)
+        if (check.data) check.mutate({ heat: value, language })
+      }}
+      setEmoji={setEmoji}
+    />
+  )
+  if (check.isPending && !roast) return <ScanProgress steps={steps} />
   if (check.data && roast)
     return (
       <section aria-labelledby="ats-result" className="mx-auto mt-10 max-w-3xl">
@@ -366,7 +395,16 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
         >
           Your roast
         </h2>
-        <RoastReport report={check.data} onReset={() => check.reset()} />
+        {options}
+        <RoastReport
+          heat={heat}
+          emoji={emoji}
+          report={check.data}
+          onReset={() => {
+            setHeat('funny')
+            check.reset()
+          }}
+        />
         <TailorCta signedIn={Boolean(session)} />
       </section>
     )
@@ -421,13 +459,65 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
 
   return (
     <div className="mx-auto max-w-3xl">
+      {roast && check.isPending && (
+        <Dialog.Root open>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/75" />
+            <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white px-8 pt-8 pb-14 text-center text-gray-900 shadow-xl outline-none">
+              <ChartLineIcon
+                aria-hidden
+                strokeWidth={3}
+                className="mx-auto mb-4 size-10 text-orange-500"
+              />
+              <Dialog.Title className="font-sans text-2xl font-bold">
+                Roasting Your CV...
+              </Dialog.Title>
+              <Dialog.Description className="mt-2 text-gray-600">
+                Writing your {language} roast...
+              </Dialog.Description>
+              <div
+                role="progressbar"
+                aria-label="Roasting your CV"
+                className="mt-6 h-3 overflow-hidden rounded-full bg-gray-200"
+              >
+                <div
+                  className="h-full w-1/3 rounded-full bg-linear-to-r from-orange-500 to-red-600 motion-reduce:mx-auto"
+                  ref={(bar) => {
+                    if (
+                      !bar ||
+                      window.matchMedia('(prefers-reduced-motion: reduce)')
+                        .matches
+                    )
+                      return
+                    const animation = bar.animate(
+                      [
+                        { transform: 'translateX(0)' },
+                        { transform: 'translateX(200%)' },
+                      ],
+                      {
+                        duration: 1400,
+                        iterations: Infinity,
+                        direction: 'alternate',
+                        easing: 'ease-in-out',
+                      },
+                    )
+                    return () => animation.cancel()
+                  }}
+                />
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      )}
       <form
         className="mt-10 flex flex-col gap-6 rounded-2xl border bg-card p-5 sm:p-7"
         onSubmit={(event) => {
           event.preventDefault()
-          if (text.length >= minChars && !pastedError) check.mutate()
+          if (text.length >= minChars && !pastedError)
+            check.mutate({ heat, language })
         }}
       >
+        {options}
         <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
           <TabsList aria-label="How to add your resume">
             <TabsTrigger value="pdf">Upload PDF</TabsTrigger>
@@ -547,8 +637,9 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
               aria-hidden
               className="mt-0.5 size-4 shrink-0 text-primary"
             />
-            Your PDF is read in your browser. Only its text and layout are sent,
-            checked and not stored.
+            {roast
+              ? 'OpenAI reviews your CV text to write the roast. We mask common email and phone formats first. Changing the tone or language runs a new review.'
+              : 'Your PDF is read in your browser. Only its text and layout are sent, checked and not stored.'}
           </p>
           {check.isError && (
             <p role="alert" className="text-sm text-destructive">

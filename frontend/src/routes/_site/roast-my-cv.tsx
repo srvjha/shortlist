@@ -5,20 +5,20 @@ import { site } from '@/lib/site'
 
 const title = `Roast My CV: Free, Funny Resume Feedback | ${site.name}`
 const description =
-  'Get your resume roasted for free. Every joke comes with a real fix, picked by the same rules as our ATS checker. No sign up, nothing stored.'
+  'Get an AI roast in English or Hinglish with jokes and practical edits based on your own CV. Free, no sign-up.'
 
 const faqs = [
   {
     q: 'Is the roast mean?',
-    a: 'It roasts the writing, never the person. No jokes about your name, looks, college, marks, family or gaps between jobs. Pick Mild if you want it gentle, Spicy if you can take it.',
+    a: 'It roasts the writing, never the person. No jokes about your name, looks, college, marks, family or gaps between jobs. Choose Soft, Harsh, Funny or Ultra Roast. Ultra Roast uses strong language and asks for confirmation.',
   },
   {
     q: 'Are the jokes made up by AI?',
-    a: 'No. The resume is checked with the same fixed rules as our free ATS checker, so the same resume always gets the same score. Each problem it finds comes with a joke and the real fix.',
+    a: 'Yes. AI reads your CV and writes a fresh roast and fixes in English or Hinglish. Even a perfect score gets roasted. The ATS checker calculates your score separately.',
   },
   {
     q: 'Will you keep my resume?',
-    a: 'No. A PDF is read in your browser and only its text, with where each piece sits on the page, is sent to be checked. It is scored and then discarded. The share card shows only your score and the jokes, never your resume.',
+    a: 'Shortlist processes your CV in memory. We send the text to OpenAI after masking common email and phone formats. Other personal details may remain. Sharing sends only your score, roast level and page link.',
   },
   {
     q: 'How do I fix what the roast found?',
@@ -63,9 +63,9 @@ function RoastPage() {
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
           Roast my CV
         </h1>
-        <p className="mt-4 text-lg text-muted-foreground">
-          Upload your resume and we will roast it, kindly or not. Every joke
-          comes with a real fix. Free, no sign up.
+        <p className="mx-auto mt-4 max-w-xl text-balance text-lg text-muted-foreground">
+          Choose your roast and upload your CV for free. Every punchline comes
+          with a fix. No sign-up needed.
         </p>
       </div>
       <AtsChecker roast />

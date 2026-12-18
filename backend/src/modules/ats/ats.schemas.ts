@@ -17,8 +17,19 @@ const textItem = z.object({
   bold: z.boolean().optional(),
 });
 
+export const roastHeat = z.enum(["soft", "harsh", "funny", "ultra"]);
+
+export const roastLanguage = z.enum(["English", "Hinglish"]);
+export const roastOutput = z.object({
+  label: z.string(),
+  verdict: z.string(),
+  burns: z.array(z.object({ quote: z.string(), joke: z.string(), fix: z.string() })),
+});
+
 export const createAtsReportBody = z
   .object({
+    roastHeat: roastHeat.optional(),
+    roastLanguage: roastLanguage.optional(),
     text: z.string().trim().min(200).max(50_000),
     jobDescription: z.string().trim().max(20_000).optional(),
     // The PDF's text runs, read in the browser, so the parser can check layout. Sent with `page`.
@@ -42,6 +53,7 @@ const skillLists = z.object({ matched: z.array(z.string()), missing: z.array(z.s
 export const atsReport = z
   .object({
     score: z.number().int().min(0).max(100),
+    roast: roastOutput.optional(),
     grade: z.enum(["excellent", "good", "fair", "poor"]),
     summary: z.string(),
     categories: z.array(

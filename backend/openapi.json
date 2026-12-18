@@ -19931,6 +19931,22 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "roastHeat": {
+                    "type": "string",
+                    "enum": [
+                      "soft",
+                      "harsh",
+                      "funny",
+                      "ultra"
+                    ]
+                  },
+                  "roastLanguage": {
+                    "type": "string",
+                    "enum": [
+                      "English",
+                      "Hinglish"
+                    ]
+                  },
                   "text": {
                     "type": "string",
                     "minLength": 200,
@@ -28888,6 +28904,46 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100
+          },
+          "roast": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "verdict": {
+                "type": "string"
+              },
+              "burns": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "quote": {
+                      "type": "string"
+                    },
+                    "joke": {
+                      "type": "string"
+                    },
+                    "fix": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "quote",
+                    "joke",
+                    "fix"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "label",
+              "verdict",
+              "burns"
+            ],
+            "additionalProperties": false
           },
           "grade": {
             "type": "string",

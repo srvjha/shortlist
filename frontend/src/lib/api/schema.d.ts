@@ -6291,6 +6291,10 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        roastHeat?: "soft" | "harsh" | "funny" | "ultra";
+                        /** @enum {string} */
+                        roastLanguage?: "English" | "Hinglish";
                         text: string;
                         jobDescription?: string;
                         items?: {
@@ -9359,6 +9363,15 @@ export interface components {
         };
         AtsReport: {
             score: number;
+            roast?: {
+                label: string;
+                verdict: string;
+                burns: {
+                    quote: string;
+                    joke: string;
+                    fix: string;
+                }[];
+            };
             /** @enum {string} */
             grade: "excellent" | "good" | "fair" | "poor";
             summary: string;
