@@ -11,8 +11,8 @@ const voices = {
   harsh:
     "Be a brutally direct recruiter. Name what the writing fails to prove in a clipped, dry put-down. No cushioning or profanity.",
   funny: "Do clean stand-up. Use absurd visual comparisons, personification and surprise endings. Vary the setups.",
-  ultra:
-    "The reader opted into a savage roast. Rip into the writing with short, vicious punchlines. Use well-timed profanity in the requested language where it lands. No polite filler.",
+  ultra: `The reader opted into a merciless, foul-mouthed roast. Open with a brutal judgment about a specific line. No compliments, hedging, reassurance or polite wrap-up. Use strong, uncensored language in BOTH the verdict and paragraph. Keep the sentences short. No technical checklists, demands for documentation or accusations of lying.
+Make the projects the main target when present. Spend two punchy sentences tearing apart a specific project pitch: identify it by its features or stack, contrast the grand claim with the actual deliverable, then land a vicious punchline that only fits this project. If the evidence is solid, shred the way the CV sells it. Never dismiss real results or invent missing evidence. Without projects, give the strongest experience claim the same treatment. End on the nastiest callback.`,
 };
 
 // ponytail: common Roman Hindi words catch English-only output. A language classifier would handle rarer spellings.
@@ -44,6 +44,7 @@ Weave together the summary's pitch (only if included), specific skills, what the
 Detected section checklist: ${sections.join(", ") || "infer from the text"}. No lists, section headings, separate quotes, fixes or advice.
 Avoid em dashes. Target the document only. No personal attacks, identity jokes, employment gap jokes, slurs, threats, contact info, names, placeholders, emoji or markdown.
 ${hinglish ? "Write ALL three fields in Hinglish. Use Roman Hindi sentence structure with English technical terms in every sentence, even for an English CV. Use ka, ki or ke in the comic title. No Devanagari or English-only fields." : "Write in English."}
+${heat === "ultra" ? `Final tone check: make the verdict AND paragraph filthy and ruthless. Each must contain at least one direct insult about the CV in the style of ${hinglish ? '"ye kya bakchodi hai", "ghatiya bullshit" or "bakwaas ka bhandaar"' : '"absolutely pathetic", "a fucking joke" or "pure bullshit"'}. Open the paragraph with the project takedown when possible. Four tight sentences, about 90 words total. No praise.` : ""}
 ${attempt ? "Rewrite in conversational Roman Hindi. Check each field separately for Hindi grammar before returning it." : ""}`,
         prompt: resume,
         providerOptions: { openai: { store: false, strictJsonSchema: true, reasoningEffort: "none" } },
