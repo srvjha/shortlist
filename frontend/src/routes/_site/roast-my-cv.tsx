@@ -5,7 +5,7 @@ import { site } from '@/lib/site'
 
 const title = `Roast My CV: Free, Funny Resume Feedback | ${site.name}`
 const description =
-  'Get an AI roast in English or Hinglish with jokes and practical edits based on your own CV. Free, no sign-up.'
+  'Get an AI roast in English or Hinglish based on your own CV. Free, no sign-up.'
 
 const faqs = [
   {
@@ -14,7 +14,7 @@ const faqs = [
   },
   {
     q: 'Are the jokes made up by AI?',
-    a: 'Yes. AI reads your CV and writes a fresh roast and fixes in English or Hinglish. Even a perfect score gets roasted. The ATS checker calculates your score separately.',
+    a: 'Yes. AI reads your CV and writes a fresh roast in English or Hinglish. Even a perfect score gets roasted. The ATS checker calculates your score separately.',
   },
   {
     q: 'Will you keep my resume?',
@@ -22,7 +22,7 @@ const faqs = [
   },
   {
     q: 'How do I fix what the roast found?',
-    a: `Each burn shows its fix. To do it faster, import the resume into ${site.name}: the AI fixes the issues using only what is already in your resume, and you approve every change.`,
+    a: `For detailed feedback, use the ATS checker or import your CV into ${site.name} to review suggested edits.`,
   },
 ]
 
@@ -64,8 +64,8 @@ function RoastPage() {
           Roast my CV
         </h1>
         <p className="mx-auto mt-4 max-w-xl text-balance text-lg text-muted-foreground">
-          Choose your roast and upload your CV for free. Every punchline comes
-          with a fix. No sign-up needed.
+          Choose your roast and upload your CV for free. Get a personal roast in
+          English or Hinglish. No sign-up needed.
         </p>
       </div>
       <AtsChecker roast />

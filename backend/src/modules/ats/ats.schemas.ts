@@ -23,7 +23,7 @@ export const roastLanguage = z.enum(["English", "Hinglish"]);
 export const roastOutput = z.object({
   label: z.string(),
   verdict: z.string(),
-  burns: z.array(z.object({ section: z.string(), quote: z.string(), joke: z.string(), fix: z.string() })),
+  paragraph: z.string(),
 });
 
 export const createAtsReportBody = z

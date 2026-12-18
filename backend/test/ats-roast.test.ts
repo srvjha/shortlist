@@ -6,15 +6,13 @@ vi.mock("ai", () => ({ generateObject }));
 vi.mock("../src/config/env.js", () => ({ env: { OPENAI_API_KEY: "test" } }));
 vi.mock("../src/lib/ai/models.js", () => ({ createModel: () => ({}) }));
 
-it("reviews masked CV text without requiring failed checks and rejects invented quotes", async () => {
-  const burn = {
-    section: "Experience",
-    quote: "Migrated 312 services",
-    joke: "Pura sheher shift kar diya?",
-    fix: "Time bhi likho.",
-  };
+it("reviews masked CV text without requiring failed checks and returns a single paragraph", async () => {
   generateObject.mockResolvedValueOnce({
-    object: { label: "Test", verdict: "Strong \u2014 too strong", burns: [burn, { ...burn, quote: "Invented" }] },
+    object: {
+      label: "Test",
+      verdict: "Strong \u2014 too strong",
+      paragraph: "312 services?\n\nPura sheher shift kar diya?",
+    },
   });
   const roast = await writeRoast("test@example.org\nExperience\nMigrated 312\nservices", "funny", "Hinglish", [
     "experience",
@@ -27,7 +25,7 @@ it("reviews masked CV text without requiring failed checks and rejects invented 
   );
   expect(generateObject.mock.calls[0][0].system).toContain("checklist: experience");
   expect(roast.verdict).toBe("Strong, too strong");
-  expect(roast.burns).toEqual([burn]);
+  expect(roast.paragraph).toBe("312 services? Pura sheher shift kar diya?");
   generateObject.mockRejectedValueOnce(new Error("offline"));
   await expect(writeRoast("Migrated 312 services", "soft")).rejects.toMatchObject({ code: "ROAST_UNAVAILABLE" });
 });

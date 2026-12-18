@@ -9366,12 +9366,7 @@ export interface components {
             roast?: {
                 label: string;
                 verdict: string;
-                burns: {
-                    section: string;
-                    quote: string;
-                    joke: string;
-                    fix: string;
-                }[];
+                paragraph: string;
             };
             /** @enum {string} */
             grade: "excellent" | "good" | "fair" | "poor";

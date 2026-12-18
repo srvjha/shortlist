@@ -28914,38 +28914,14 @@
               "verdict": {
                 "type": "string"
               },
-              "burns": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "section": {
-                      "type": "string"
-                    },
-                    "quote": {
-                      "type": "string"
-                    },
-                    "joke": {
-                      "type": "string"
-                    },
-                    "fix": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "section",
-                    "quote",
-                    "joke",
-                    "fix"
-                  ],
-                  "additionalProperties": false
-                }
+              "paragraph": {
+                "type": "string"
               }
             },
             "required": [
               "label",
               "verdict",
-              "burns"
+              "paragraph"
             ],
             "additionalProperties": false
           },

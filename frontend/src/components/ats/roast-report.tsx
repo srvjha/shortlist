@@ -6,7 +6,6 @@ import {
   ZapIcon,
   RotateCcwIcon,
   Share2Icon,
-  WrenchIcon,
 } from 'lucide-react'
 import { useState, useRef } from 'react'
 import {
@@ -128,8 +127,7 @@ export function RoastOptions({
             </AlertDialogMedia>
             <AlertDialogTitle>Ready for Ultra Roast?</AlertDialogTitle>
             <AlertDialogDescription>
-              Expect strong language and ruthless jokes about your CV. Every
-              burn still comes with a fix.
+              Expect strong language and ruthless jokes about your CV.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -216,6 +214,10 @@ export function RoastReport({
         </p>
       </figure>
 
+      <p className="text-lg leading-relaxed text-pretty wrap-anywhere">
+        {roast.paragraph}
+      </p>
+
       <div className="flex flex-wrap gap-3">
         <Button className="h-11" onClick={share}>
           <Share2Icon data-icon="inline-start" />
@@ -232,49 +234,17 @@ export function RoastReport({
         </Button>
       </div>
 
-      <section aria-labelledby="burns" className="flex flex-col gap-4">
-        <h2 id="burns" className="text-2xl font-semibold tracking-tight">
-          {roast.burns.length} {roast.burns.length === 1 ? 'burn' : 'burns'},
-          each with a fix
-        </h2>
-        <ol className="flex flex-col gap-3">
-          {roast.burns.map((burn, index) => (
-            <li key={index} className="rounded-xl border bg-card p-5">
-              <h3 className="mb-3 font-semibold text-primary">
-                {burn.section}
-              </h3>
-              <blockquote className="mb-3 border-l-2 pl-3 text-sm text-muted-foreground wrap-anywhere">
-                “{burn.quote}”
-              </blockquote>
-              <p className="font-serif text-lg">
-                {emoji && ['🎯 ', '👀 ', '🫠 ', '💥 ', '🔥 '][index % 5]}
-                {burn.joke}
-              </p>
-              <p className="mt-3 flex gap-2 text-muted-foreground">
-                <WrenchIcon
-                  aria-hidden
-                  className="mt-1 size-4 shrink-0 text-primary"
-                />
-                <span>
-                  <span className="font-medium text-foreground">Fix: </span>
-                  {burn.fix}
-                </span>
-              </p>
-            </li>
-          ))}
-        </ol>
-        <p className="text-sm text-muted-foreground">
-          Your score comes from the ATS checker. The full, joke-free breakdown
-          is on the{' '}
-          <Link
-            to="/ats-checker"
-            className="underline underline-offset-2 hover:text-foreground"
-          >
-            ATS checker
-          </Link>
-          .
-        </p>
-      </section>
+      <p className="text-sm text-muted-foreground">
+        Your score comes from the ATS checker. The full, joke-free breakdown is
+        on the{' '}
+        <Link
+          to="/ats-checker"
+          className="underline underline-offset-2 hover:text-foreground"
+        >
+          ATS checker
+        </Link>
+        .
+      </p>
     </div>
   )
 }
