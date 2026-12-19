@@ -7,7 +7,7 @@ export const plans = [
     name: 'Free',
     forWhom: 'Try the AI on your resume before you pay anything.',
     period: null,
-    note: 'Free, forever. No card needed.',
+    note: 'Free to start, no card needed. Counts are once per account unless they say a month.',
     cta: 'Start free',
     listTitle: 'Includes:',
     // The basics (history, link privacy) are in the comparison table; this list sells the plan.
