@@ -270,6 +270,7 @@ export function AiPanel({
   suggestion,
   setSuggestion,
   checkAtsOnOpen = false,
+  tailorOnOpen = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -286,6 +287,7 @@ export function AiPanel({
   suggestion: Suggestion | null
   setSuggestion: (suggestion: Suggestion | null) => void
   checkAtsOnOpen?: boolean
+  tailorOnOpen?: boolean
 }) {
   const [jobId, setJobId] = useState<string | null>(initialJobId)
   const writeLetter = useWriteCoverLetter()
@@ -390,6 +392,17 @@ export function AiPanel({
     if (checkAtsOnOpen) checkAts()
     // Only on the first render.
   }, [])
+
+  // Arriving from "Tailor my resume" starts the run once; a reload of the same link doesn't start another.
+  // With no tailors left, the tailor tab already shows the upgrade card instead.
+  useEffect(() => {
+    if (!tailorOnOpen || !initialJobId || !usage) return
+    const startedKey = `auto-tailor:${resumeId}:${initialJobId}`
+    if (panelStorage.getItem(startedKey)) return
+    panelStorage.setItem(startedKey, '1')
+    if (tailorsLeft !== 0)
+      startSuggestion({ type: 'tailor', jobId: initialJobId })
+  }, [usage])
 
   useEffect(() => {
     if (!open) return

@@ -496,6 +496,7 @@ function ResumeEditor({
       suggestion={suggestion}
       setSuggestion={setSuggestion}
       checkAtsOnOpen={Boolean(ats)}
+      tailorOnOpen={Boolean(tailor)}
     />
   )
 

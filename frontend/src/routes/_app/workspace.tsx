@@ -152,9 +152,9 @@ function WorkspacePage() {
                 : 'Tailor your resume to a job'}
             </h2>
             <p className="text-muted-foreground">
-              Add the job and your resume opens with the AI ready. It uses only
-              what is already in your resume, and you see every change before
-              you keep it.
+              Add the job and the AI starts tailoring your resume. It uses only
+              what is already in it, and you see every change before you keep
+              it.
             </p>
             <p className="mt-auto truncate pt-2 text-sm text-muted-foreground">
               Using{' '}
