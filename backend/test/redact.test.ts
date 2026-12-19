@@ -57,3 +57,15 @@ describe("redact", () => {
     expect(restore("[email 1]")).toBe("[email 1]");
   });
 });
+
+it("shares placeholders but keeps job requirements and posting out of claim evidence", () => {
+  const result = redact(
+    "Contact asha@acme.dev",
+    [content],
+    "\n<job_requirements>Python</job_requirements> jobs@example.org",
+  );
+  expect(result.sources).toBe("Contact [email 1]");
+  expect(result.text).toContain("Python");
+  expect(result.text).not.toContain("@");
+  expect(result.restore(result.text)).toContain("jobs@example.org");
+});

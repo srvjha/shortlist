@@ -43,11 +43,12 @@ function mapStrings<T>(value: T, fn: (text: string) => string): T {
 
 // Replaces the user's sensitive values in a prompt with placeholders like "[email 1]". `restore` puts the real
 // values back into anything the model returns, so they never leave the server.
-export function redact(prompt: string, contents: ResumeContent[]) {
+export function redact(prompt: string, contents: ResumeContent[], job = "") {
+  const full = job ? prompt + job : prompt;
   const found: [Kind, string | undefined][] = [
     ...contents.flatMap(sensitiveValues),
-    ...[...prompt.matchAll(emailPattern)].map((m): [Kind, string] => ["email", m[0]]),
-    ...[...prompt.matchAll(phonePattern)].map((m): [Kind, string] => ["phone", m[0].trim()]),
+    ...[...full.matchAll(emailPattern)].map((m): [Kind, string] => ["email", m[0]]),
+    ...[...full.matchAll(phonePattern)].map((m): [Kind, string] => ["phone", m[0].trim()]),
   ];
 
   const placeholders = new Map<string, string>();
@@ -65,15 +66,18 @@ export function redact(prompt: string, contents: ResumeContent[]) {
     for (const v of variants) placeholders.set(v.toLowerCase(), placeholder);
   }
 
-  if (placeholders.size === 0) return { text: prompt, restore: <T>(value: T) => value };
+  if (placeholders.size === 0) return { text: full, sources: prompt, restore: <T>(value: T) => value };
 
   // One pass, longest first, so a value inside a longer one (a company inside an email) can't split it.
   const alternatives = [...placeholders.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp);
   const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join("|")})(?![\\p{L}\\p{N}])`, "giu");
   const restorePattern = new RegExp([...originals.keys()].map(escapeRegExp).join("|"), "g");
 
+  const mask = (text: string) => text.replace(pattern, (match) => placeholders.get(match.toLowerCase())!);
+  const sources = mask(prompt);
   return {
-    text: prompt.replace(pattern, (match) => placeholders.get(match.toLowerCase())!),
+    text: sources + mask(job),
+    sources,
     restore: <T>(value: T) => mapStrings(value, (text) => text.replace(restorePattern, (p) => originals.get(p)!)),
   };
 }

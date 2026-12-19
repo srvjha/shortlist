@@ -66,8 +66,8 @@ export async function createJob(userId: string, input: { rawText: string } | { s
           schema: parsedJobSchema,
           system: roleOnly ? roleSystem : system,
           prompt: roleOnly
-            ? `The role they are aiming for:\n\n<role>\n${rawText}\n</role>`
-            : `Extract the requirements from this job description:\n\n<job>\n${rawText}\n</job>`,
+            ? `The role they are aiming for:\n\n<role>\n${rawText.replaceAll("<", "&lt;")}\n</role>`
+            : `Extract the requirements from this job description:\n\n<job>\n${rawText.replaceAll("<", "&lt;")}\n</job>`,
         })
       ).data;
 

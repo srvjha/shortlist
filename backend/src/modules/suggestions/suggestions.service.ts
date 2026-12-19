@@ -135,17 +135,19 @@ async function structuredSuggestion(
 ) {
   const profile = (await getProfile(userId)).content;
   let prompt: string;
+  let posting = "";
   let jobId: string | undefined;
 
   if (input.type === "tailor") {
     const job = await getJob(userId, input.jobId);
     jobId = job.id;
+    posting = `
+<job_requirements>${JSON.stringify(job.parsed).replaceAll("<", "\\u003c")}</job_requirements>
+<job_description>${job.rawText.slice(0, 12_000).replaceAll("<", "&lt;")}</job_description>`;
     prompt = `Tailor this resume for the job below. Emphasise what matches the job's requirements, reorder so the
 most relevant items come first, rephrase bullets to surface matching skills (only where truthful), and hide
 weaker items if needed to fit ${pageLimit} page(s).
 ${input.instructions ? `\nThe user adds: ${input.instructions}\n` : ""}
-<job_requirements>${JSON.stringify(job.parsed)}</job_requirements>
-<job_description>${job.rawText.slice(0, 12_000)}</job_description>
 <resume>${JSON.stringify(content)}</resume>
 <master_profile>${JSON.stringify(profile)}</master_profile>`;
   } else {
@@ -157,7 +159,7 @@ ${input.instructions ? `\nThe user adds: ${input.instructions}\n` : ""}
   }
 
   const isInline = input.type === "edit" && Boolean(input.targetIds?.length);
-  const redacted = redact(prompt, [content, profile]);
+  const redacted = redact(prompt, [content, profile], posting);
   const { data: masked, runId } = await generateStructured({
     userId,
     step: input.type === "tailor" ? "rewrite" : isInline ? "inline_edit" : "chat_edit",
@@ -187,7 +189,7 @@ ${input.instructions ? `\nThe user adds: ${input.instructions}\n` : ""}
     {
       userId,
       // The posting is no evidence about the person, and up to 12,000 characters of it slowed every check.
-      sources: redacted.text.replace(/<job_description>[\s\S]*<\/job_description>/, ""),
+      sources: redacted.sources,
       texts: written.map((item) => item.masked),
       resumeId,
       ...(jobId && { jobId }),
@@ -201,6 +203,7 @@ ${input.instructions ? `\nThe user adds: ${input.instructions}\n` : ""}
 async function codeSuggestion(userId: string, resumeId: string, input: CreateInput, texSource: string) {
   const profile = (await getProfile(userId)).content;
   let prompt: string;
+  let posting = "";
   let jobId: string | undefined;
 
   if (input.type === "fix_compile") {
@@ -212,9 +215,10 @@ async function codeSuggestion(userId: string, resumeId: string, input: CreateInp
   } else if (input.type === "tailor") {
     const job = await getJob(userId, input.jobId);
     jobId = job.id;
+    posting = `
+<job_requirements>${JSON.stringify(job.parsed).replaceAll("<", "\\u003c")}</job_requirements>`;
     prompt = `Tailor this LaTeX resume for the job. Keep the document's structure, macros and packages; change only content.
 ${input.instructions ? `The user adds: ${input.instructions}\n` : ""}
-<job_requirements>${JSON.stringify(job.parsed)}</job_requirements>
 <master_profile>${JSON.stringify(profile)}</master_profile>
 <latex>${texSource}</latex>`;
   } else {
@@ -223,7 +227,7 @@ ${input.instructions ? `The user adds: ${input.instructions}\n` : ""}
   }
 
   // Code-mode resumes have no structured content, so the profile's sensitive values are masked in the source.
-  const redacted = redact(prompt, [profile]);
+  const redacted = redact(prompt, [profile], posting);
   const { data: masked, runId } = await generateStructured({
     userId,
     step: input.type === "fix_compile" ? "fix_compile" : input.type === "tailor" ? "rewrite" : "chat_edit",
@@ -246,7 +250,7 @@ ${input.instructions ? `The user adds: ${input.instructions}\n` : ""}
       : claimFlags(
           {
             userId,
-            sources: redacted.text,
+            sources: redacted.sources,
             texts: [texToText(masked.texSource)],
             resumeId,
             ...(jobId && { jobId }),
