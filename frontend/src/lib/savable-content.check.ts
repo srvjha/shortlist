@@ -37,6 +37,66 @@ assert.equal('url' in saved.sections[0].entries[0], false)
 // The editor's own copy is left as it is.
 assert.equal(content.basics.links.length, 4)
 
+// Every value the schema rejected in the product review is fixed or left out, never sent as is.
+const messy = savable({
+  basics: {
+    name: 'A',
+    email: 'a@b',
+    phone: '+91 98765 43210 ext 1234 office line',
+    headline: 'h'.repeat(250),
+    links: [
+      { label: 'L'.repeat(50), url: 'https://a.dev' },
+      { label: 'Spaced', url: 'https://a b.dev' },
+      { label: 'Bare', url: 'https://' },
+    ],
+  },
+  sections: [
+    {
+      id: 's',
+      type: 'skills',
+      title: '  ',
+      groups: [{ id: 'g', name: 'Tools', items: ['x'.repeat(70)] }],
+    },
+    {
+      id: 'x',
+      type: 'experience',
+      title: 'Work',
+      entries: [
+        {
+          id: 'e',
+          organization: 'O',
+          role: 'R',
+          start: '2025-6',
+          end: '2025-13',
+          bullets: Array.from({ length: 21 }, (_, i) => ({
+            id: `b${i}`,
+            text: 'b',
+          })),
+        },
+      ],
+    },
+  ],
+} as unknown as ResumeContent) as unknown as {
+  basics: Record<string, unknown> & { links: { label: string; url: string }[] }
+  sections: {
+    title: string
+    groups?: { items: string[] }[]
+    entries?: { start?: string; end?: string; bullets: object[] }[]
+  }[]
+}
+assert.equal('email' in messy.basics, false)
+assert.equal((messy.basics.phone as string).length, 30)
+assert.equal((messy.basics.headline as string).length, 200)
+assert.deepEqual(messy.basics.links, [
+  { label: 'L'.repeat(40), url: 'https://a.dev' },
+])
+assert.equal(messy.sections[0].title, 'Skills')
+assert.equal(messy.sections[0].groups![0].items[0].length, 60)
+const job = messy.sections[1].entries![0]
+assert.equal(job.start, '2025-06')
+assert.equal('end' in job, false)
+assert.equal(job.bullets.length, 20)
+
 const invalid = (path: string) => ({
   code: 'VALIDATION_ERROR',
   details: [{ location: 'body', path, message: 'x' }],
