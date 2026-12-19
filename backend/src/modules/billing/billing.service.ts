@@ -144,7 +144,7 @@ export async function cancelSubscription(userId: string) {
       and(
         eq(subscriptions.userId, userId),
         eq(subscriptions.plan, "pro"),
-        eq(subscriptions.status, "active"),
+        inArray(subscriptions.status, ["active", "past_due"]),
         eq(subscriptions.provider, "dodo"),
         isNotNull(subscriptions.providerSubscriptionId),
       ),

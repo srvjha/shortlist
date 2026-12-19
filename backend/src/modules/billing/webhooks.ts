@@ -1,7 +1,9 @@
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { env } from "../../config/env.js";
 import { db } from "../../db/index.js";
 import { payments, subscriptions, webhookEvents } from "../../db/schema/index.js";
 import { NotFoundError } from "../../lib/errors.js";
+import { sendEmail } from "../../lib/email.js";
 import { logger } from "../../lib/logger.js";
 import { cancelSubscription, getSubscription, recomputePlan } from "./billing.service.js";
 import { captureError, track } from "../../lib/analytics.js";
@@ -54,9 +56,22 @@ async function rowOfPayment(tx: Tx, event: Extract<BillingEvent, { type: "paid" 
   return row;
 }
 
+// A failure here keeps billing Basic every month on top of Pro, so an admin is told to cancel it by hand.
 async function stopRunningPro(userId: string) {
   await cancelSubscription(userId).catch((err: unknown) => {
-    if (!(err instanceof NotFoundError)) logger.error({ err, userId }, "Could not cancel Basic after buying Pro");
+    if (err instanceof NotFoundError) return;
+    logger.error({ err, userId }, "Could not cancel Basic after buying Pro");
+    captureError(err, { user_id: userId });
+    sendEmail({
+      to: env.ADMIN_EMAILS,
+      subject: "Cancel Basic by hand: user bought Pro",
+      text: [
+        "A user bought Pro, but cancelling their running Basic subscription at Dodo failed, so it will keep charging.",
+        "Cancel it in the Dodo dashboard (Subscriptions).",
+        "",
+        `User: ${env.FRONTEND_URL}/admin/users/${userId}`,
+      ].join("\n"),
+    }).catch((error: unknown) => logger.error({ err: error, userId }, "Could not email the cancel alert"));
   });
 }
 

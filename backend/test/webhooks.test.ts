@@ -75,7 +75,9 @@ vi.mock("../src/db/index.js", () => {
   };
   return { db };
 });
-vi.mock("../src/lib/analytics.js", () => ({ track: vi.fn() }));
+vi.mock("../src/lib/analytics.js", () => ({ track: vi.fn(), captureError: vi.fn() }));
+const sendEmail = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock("../src/lib/email.js", () => ({ sendEmail }));
 
 const remote = vi.hoisted(() => ({
   sessionCreate: vi.fn(),
@@ -292,6 +294,22 @@ describe("Lifetime", () => {
     await handleEvents("evt_1", [paid], {});
     await vi.waitFor(() =>
       expect(remote.subscriptionUpdate).toHaveBeenCalledWith("sub_pro", { cancel_at_next_billing_date: true }),
+    );
+  });
+
+  it("emails an admin when the running Pro couldn't be cancelled", async () => {
+    remote.subscriptionUpdate.mockRejectedValue(new Error("Dodo down"));
+    state.selects = [
+      [row("lifetime")],
+      [firstPayment],
+      [{ plan: "lifetime" }, { plan: "pro" }],
+      [{ id: "pro_row", providerSubscriptionId: "sub_pro" }],
+    ];
+    await handleEvents("evt_1", [paid], {});
+    await vi.waitFor(() =>
+      expect(sendEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ subject: "Cancel Basic by hand: user bought Pro" }),
+      ),
     );
   });
 
