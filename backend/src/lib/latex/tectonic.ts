@@ -74,10 +74,22 @@ export function createTectonic(options: TectonicOptions) {
   const waiting: (() => void)[] = [];
 
   // Keeps concurrent compiles bounded so one busy user can't starve the CPU.
-  async function withSlot<T>(task: () => Promise<T>): Promise<T> {
+  async function withSlot<T>(signal: AbortSignal | undefined, task: () => Promise<T>): Promise<T> {
+    signal?.throwIfAborted();
     if (running >= options.concurrency) {
       if (waiting.length >= (options.maxWaiting ?? Infinity)) throw compilerBusy();
-      await new Promise<void>((resolve) => waiting.push(resolve));
+      await new Promise<void>((resolve, reject) => {
+        const resume = () => {
+          signal?.removeEventListener("abort", abort);
+          resolve();
+        };
+        const abort = () => {
+          waiting.splice(waiting.indexOf(resume), 1);
+          reject(signal?.reason);
+        };
+        waiting.push(resume);
+        signal?.addEventListener("abort", abort, { once: true });
+      });
     }
     running++;
     try {
@@ -138,7 +150,7 @@ export function createTectonic(options: TectonicOptions) {
   // A signal aborts a compile nobody is waiting for (the editor sent a newer one): dropped from the queue, or
   // killed if it has started, so it never holds a slot a live request needs.
   return async function compile(source: string, signal?: AbortSignal): Promise<TectonicResult> {
-    return withSlot(async () => {
+    return withSlot(signal, async () => {
       signal?.throwIfAborted();
       const dir = await mkdtemp(join(tmpdir(), "rb-tex-"));
       try {

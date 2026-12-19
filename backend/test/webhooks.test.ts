@@ -1,3 +1,6 @@
+import { APIError } from "dodopayments/core/error";
+import { env } from "../src/config/env.js";
+import { captureError } from "../src/lib/analytics.js";
 import { Webhook } from "standardwebhooks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,6 +37,7 @@ const query = (result: unknown, fail?: Error) => {
 
 const state = vi.hoisted(() => ({
   committed: false,
+  updateResult: [] as unknown[],
   updateFails: false,
   calls: [] as string[],
   selects: [] as unknown[][],
@@ -55,7 +59,7 @@ vi.mock("../src/db/index.js", () => {
     },
     update: () => {
       state.calls.push("update");
-      const q = query(undefined, state.updateFails ? new Error("database down") : undefined);
+      const q = query(state.updateResult, state.updateFails ? new Error("database down") : undefined);
       q.set = (values: Record<string, unknown>) => {
         state.sets.push(values);
         return q;
@@ -114,6 +118,7 @@ const row = (plan: string, status = "created") => ({ id: CHECKOUT, userId: "user
 
 beforeEach(() => {
   state.committed = false;
+  state.updateResult = [];
   state.updateFails = false;
   state.calls = [];
   state.selects = [];
@@ -240,6 +245,17 @@ describe("a refund Dodo failed", () => {
     type: "refund.failed",
     data: { payment_id: "pay_1", refund_id: "ref_1", metadata: { app: "shortlist" } },
   };
+
+  it("records the failure and alerts support without marking the payment refunded", async () => {
+    state.updateResult = [{ id: "payment", userId: "user_1" }];
+    await handleEvents("evt_failed", dodoEvents(failed), failed);
+    expect(state.sets).toEqual([{ raw: failed }]);
+    expect(captureError).toHaveBeenCalledWith(expect.any(Error), {
+      paymentId: "payment",
+      refundId: "ref_1",
+      user_id: "user_1",
+    });
+  });
 
   it("is translated, and left alone when it belongs to another app", () => {
     expect(dodoEvents(failed)).toEqual([{ type: "refund_failed", paymentId: "pay_1", refundId: "ref_1" }]);
@@ -460,6 +476,33 @@ describe("starting a checkout", () => {
 
   beforeEach(() => {
     remote.sessionCreate.mockResolvedValue({ session_id: "cks_1", checkout_url: "https://checkout.test/cks_1" });
+  });
+
+  it.each([400, 503])("handles an offer error with status %i", async (status) => {
+    const { LAUNCH_OFFER_CODE, LAUNCH_OFFER_PERCENT, LAUNCH_OFFER_ENDS } = env;
+    try {
+      Object.assign(env, {
+        LAUNCH_OFFER_CODE: "SAVE",
+        LAUNCH_OFFER_PERCENT: 20,
+        LAUNCH_OFFER_ENDS: new Date(Date.now() + 60000),
+      });
+      state.selects = [notGuest, [], buyer];
+      const error = new APIError(status, { code: "INVALID_DISCOUNT_CODE" }, undefined, new Headers());
+      remote.sessionCreate.mockRejectedValueOnce(error);
+      const checkout = createCheckout("user_1", "pro");
+      if (status === 400) {
+        await expect(checkout).resolves.toMatchObject({ amount: 1200 });
+        expect(remote.sessionCreate.mock.calls[1]![0]).not.toHaveProperty("discount_code");
+        expect(state.inserted.at(-1)).toMatchObject({ amount: 1200 });
+      } else {
+        await expect(checkout).rejects.toBe(error);
+        expect(remote.sessionCreate).toHaveBeenCalledTimes(1);
+        expect(state.inserted).toEqual([]);
+      }
+      expect(remote.sessionCreate.mock.calls[0]![0]).toHaveProperty("discount_code", "SAVE");
+    } finally {
+      Object.assign(env, { LAUNCH_OFFER_CODE, LAUNCH_OFFER_PERCENT, LAUNCH_OFFER_ENDS });
+    }
   });
 
   it("charges the server's price and tags the session for this app", async () => {

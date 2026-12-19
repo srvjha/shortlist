@@ -1,3 +1,4 @@
+import { APIError } from "dodopayments/core/error";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
@@ -95,7 +96,13 @@ export async function createCheckout(userId: string, plan: PaidPlan) {
   let discounted = Boolean(offer);
   // An expired or used-up offer code at Dodo must not stop every checkout; the buyer then sees the list price there.
   const session = await start(offer?.code).catch((err: unknown) => {
-    if (!offer) throw err;
+    if (!offer || !(err instanceof APIError) || ![400, 404, 422].includes(err.status ?? 0)) throw err;
+    const code = err.error && typeof err.error === "object" && "code" in err.error ? err.error.code : null;
+    if (
+      typeof code !== "string" ||
+      !/^(?:invalid_discount_code|discount_(?:code_)?(?:invalid|expired|not_found|usage_limit_exceeded))$/i.test(code)
+    )
+      throw err;
     logger.error({ err, plan }, "Checkout with the launch offer code failed; retried without it");
     captureError(err, { user_id: userId, plan, offer_code: offer.code });
     discounted = false;
