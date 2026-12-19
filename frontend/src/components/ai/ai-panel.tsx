@@ -40,7 +40,6 @@ import {
 } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { useCheckout } from '@/hooks/use-checkout'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api, errorMessage, unwrap } from '@/lib/api/client'
 import { jobBody } from '@/lib/job-input'
@@ -56,9 +55,8 @@ import {
 } from '@/lib/api/queries'
 import type { ResumeContent, Suggestion } from '@/lib/api/types'
 import { fixInstruction } from '@/lib/ats'
-import { plans } from '@/lib/plans'
 import { panelStorage } from '@/lib/panel-storage'
-import { offerNote, priceNote, priceOf, usePricing } from '@/lib/pricing'
+import { UpgradeCard } from '@/components/app/upgrade-card'
 import { CoverageReport } from './coverage-report'
 import { FeedbackCard } from './feedback-card'
 import { SuggestionReview } from './suggestion-review'
@@ -820,43 +818,5 @@ export function AiPanel({
         {body}
       </SheetContent>
     </Sheet>
-  )
-}
-
-const pro = plans.find((plan) => plan.id === 'pro')!
-
-// Shown in place of the Tailor button or the chat box once a Free account has none left.
-function UpgradeCard({ title }: { title: string }) {
-  const { checkout } = useCheckout()
-  const pricing = usePricing()
-  return (
-    <div className="flex flex-col gap-3 rounded-lg border border-primary/30 bg-primary/5 p-4">
-      <div className="flex flex-col gap-1">
-        <p className="text-sm font-semibold">{title}</p>
-        <p className="text-sm text-muted-foreground">
-          Basic gives you 60 tailored resumes a month and unlimited AI edits,
-          for {priceOf('pro', pricing)} {pro.period}. {priceNote('pro')}
-        </p>
-        {offerNote('pro', pricing) && (
-          <p className="text-sm">
-            <mark className="rounded-[2px] bg-highlight px-1 text-highlight-foreground">
-              {offerNote('pro', pricing)}
-            </mark>
-          </p>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          onClick={() => checkout.mutate('pro')}
-          disabled={checkout.isPending}
-        >
-          {checkout.isPending && <Spinner data-icon="inline-start" />}
-          {pro.cta}
-        </Button>
-        <Button variant="ghost" asChild>
-          <Link to="/billing">See all plans</Link>
-        </Button>
-      </div>
-    </div>
   )
 }
