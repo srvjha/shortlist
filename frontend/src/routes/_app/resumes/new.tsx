@@ -356,7 +356,7 @@ function NewResumePage() {
       navigate({
         to: '/resumes/$resumeId',
         params: { resumeId: resume.id },
-        search: { created: true },
+        search: { created: true, ...(canTailor && jobId && { tailor: jobId }) },
       })
     },
     onError: (error) => {
