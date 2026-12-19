@@ -26,6 +26,8 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
         err.details.map((issue: { path?: unknown }) => String(issue.path ?? "").replace(/\.\d+(?=\.|$)/g, ".*")),
       );
       recordStep("error_fields", [...fields].join(", ").slice(0, 300));
+      if (err.code === "VALIDATION_ERROR")
+        req.log.warn({ code: err.code, fields: [...fields] }, "Request validation failed");
     }
     res.status(err.status).json({
       error: { code: err.code, message: err.message, details: err.details },
