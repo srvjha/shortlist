@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { FileUpIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from '@/lib/toast'
 import { ImportDialog } from '@/components/app/import-dialog'
 import { UnsavedChangesGuard } from '@/components/app/unsaved-changes-guard'
@@ -57,7 +57,6 @@ function ProfilePage() {
 function ProfileEditor({ initial }: { initial: ResumeContent }) {
   const queryClient = useQueryClient()
   const [content, setContent] = useState(initial)
-  const [saveState, setSaveState] = useState<SaveState>('saved')
   const [importOpen, setImportOpen] = useState(false)
   const [pendingImport, setPendingImport] = useState<ResumeContent | null>(null)
   const lastSaved = useRef(JSON.stringify(initial))
@@ -70,18 +69,19 @@ function ProfileEditor({ initial }: { initial: ResumeContent }) {
           body: { content: savable(JSON.parse(payload) as ResumeContent) },
         }),
       ),
-    onMutate: () => setSaveState('saving'),
     onSuccess: (data, payload) => {
       lastSaved.current = payload
       queryClient.setQueryData(queryKeys.profile, data)
-      setSaveState((state) => (state === 'saving' ? 'saved' : state))
     },
-    onError: () => setSaveState('error'),
   })
 
-  useEffect(() => {
-    if (draft !== lastSaved.current) setSaveState('unsaved')
-  }, [draft])
+  const saveState: SaveState = save.isPending
+    ? 'saving'
+    : draft === lastSaved.current
+      ? 'saved'
+      : save.isError && save.variables === draft
+        ? 'error'
+        : 'unsaved'
   // Re-armed when a save settles, so edits made while it was in flight still save; a draft that just failed waits for the next edit.
   useDebouncedEffect(
     () => {

@@ -53,10 +53,7 @@ const sectionTitles: Record<string, string | undefined> = {
   links: 'Links',
 }
 
-const clamp = (value: string, max: number) => {
-  const trimmed = value.trim()
-  return trimmed.length > max ? trimmed.slice(0, max) : value
-}
+class DraftError extends Error {}
 
 function textLimit(holder: Record<string, unknown>, key: string) {
   if (key === 'name') return 'items' in holder ? 60 : 'id' in holder ? 200 : 100
@@ -89,44 +86,78 @@ function yearMonth(value: string) {
     : undefined
 }
 
-// What the editor holds mid-edit or brings in from an import (a link row not filled in yet, "linkedin.com/in/you"
-// without https://, a half-typed email, a pasted phone number too long) made every autosave fail. This fills in,
-// shortens or leaves out those values in the copy that is saved, so one field never blocks the whole resume.
-export function savable(content: ResumeContent): ResumeContent {
+// A preview can omit unfinished fields. Never report a lossy copy as saved.
+export function savable(
+  content: ResumeContent,
+  preview = false,
+): ResumeContent {
+  function problem(message: string) {
+    if (!preview) throw new DraftError(message)
+  }
+  function clamp(value: string, max: number, field: string) {
+    const trimmed = value.trim()
+    if (trimmed.length <= max) return value
+    problem(`shorten the ${field} to ${max} characters or fewer`)
+    return trimmed.slice(0, max)
+  }
   return JSON.parse(
     JSON.stringify(content),
     function (this: Record<string, unknown>, key, value: unknown) {
       if (Array.isArray(value)) {
-        let items = value.filter((item) => !isEmptyLink(item))
+        let items = value.filter((item) => {
+          if (!isEmptyLink(item)) return true
+          if (item.label?.trim())
+            problem('add an address for the labelled link')
+          return false
+        })
         if (key === 'technologies' || key === 'items')
           items = items.map((item) =>
             typeof item === 'string'
-              ? clamp(item, key === 'items' ? 60 : 40)
+              ? clamp(
+                  item,
+                  key === 'items' ? 60 : 40,
+                  key === 'items' ? 'skill' : 'technology',
+                )
               : item,
           )
         const max = arrayLimit(this, key)
-        return max === undefined ? items : items.slice(0, max)
+        if (max === undefined || items.length <= max) return items
+        problem(`reduce the number of ${key} to ${max} or fewer`)
+        return items.slice(0, max)
       }
       if (typeof value !== 'string') return value
       const trimmed = value.trim()
       if (key === 'url') {
         const url = trimmed && withScheme(trimmed)
-        return url && validUrl(url) ? url : undefined
+        if (url && !validUrl(url)) {
+          problem('check the address of your link')
+          return undefined
+        }
+        return url || undefined
       }
-      if (key === 'email')
-        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? trimmed : undefined
-      if ((key === 'start' || key === 'end') && trimmed !== 'present')
-        return yearMonth(trimmed)
+      if (key === 'email') {
+        if (trimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+          problem('finish your email address')
+          return undefined
+        }
+        return trimmed || undefined
+      }
+      if ((key === 'start' || key === 'end') && trimmed !== 'present') {
+        const date = yearMonth(trimmed)
+        if (trimmed && !date) problem('use YYYY or YYYY-MM for dates')
+        return date
+      }
       if (key === 'title' && 'type' in this && !trimmed)
         return sectionTitles[String(this.type)] ?? 'Section'
       const max = textLimit(this, key)
-      return max === undefined ? value : clamp(value, max)
+      return max === undefined ? value : clamp(value, max, key)
     },
   ) as ResumeContent
 }
 
 // The part of a failed save the user can fix, in words, for "Couldn't save: …". Null when it isn't theirs to fix.
 export function saveProblem(error: unknown) {
+  if (error instanceof DraftError) return error.message
   const { code, details } = (error ?? {}) as {
     code?: string
     details?: unknown
@@ -135,6 +166,7 @@ export function saveProblem(error: unknown) {
   const path = String(
     (details[0] as { path?: unknown } | undefined)?.path ?? '',
   )
+  if (!path.startsWith('content.')) return null
   if (/email$/.test(path)) return 'finish your email address'
   if (/url$/.test(path)) return 'one of your links is not a full web address'
   if (/title$/.test(path)) return 'a section needs a title'

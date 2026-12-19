@@ -95,9 +95,9 @@ function EditorRoute() {
   const [editorKey, setEditorKey] = useState<string | null>(null)
   // Set while the editor holds edits it hasn't saved. Another tab's head then waits: saving those edits raises the
   // conflict dialog instead of a remount silently dropping them.
-  const unsaved = useRef(false)
+  const [unsaved, setUnsaved] = useState(false)
   const head = resume?.headVersionId ?? null
-  if (head && head !== editorKey && !ownHeads.has(head) && !unsaved.current)
+  if (head && head !== editorKey && !ownHeads.has(head) && !unsaved)
     setEditorKey(head)
 
   if (isPending) {
@@ -125,7 +125,7 @@ function EditorRoute() {
       aiOpen={aiOpen}
       onAiOpenChange={setAiOpen}
       onSaved={(versionId) => ownHeads.add(versionId)}
-      unsaved={unsaved}
+      setUnsaved={setUnsaved}
     />
   )
 }
@@ -135,13 +135,13 @@ function ResumeEditor({
   aiOpen,
   onAiOpenChange,
   onSaved,
-  unsaved,
+  setUnsaved,
 }: {
   resume: ResumeDetail
   aiOpen: boolean
   onAiOpenChange: (open: boolean) => void
   onSaved: (versionId: string) => void
-  unsaved: React.RefObject<boolean>
+  setUnsaved: (value: boolean) => void
 }) {
   useCollapsedSidebar()
   const docked = useMediaQuery('(min-width: 1280px)')
@@ -206,7 +206,6 @@ function ResumeEditor({
   const [templateId, setTemplateId] = useState(resume.templateId ?? 'developer')
   const [layoutSettings, setLayoutSettings] = useState(resume.layout)
   const [pageLimit, setPageLimit] = useState(resume.pageLimit)
-  const [saveState, setSaveState] = useState<SaveState>('saved')
   const [pane, setPane] = useState<'edit' | 'preview'>('edit')
   const { tailor, created, ats } = Route.useSearch()
   const navigate = useNavigate()
@@ -241,7 +240,11 @@ function ResumeEditor({
   const preview = usePdfPreview(
     structured
       ? content
-        ? { content: savable(content), templateId, layout: layoutSettings }
+        ? {
+            content: savable(content, true),
+            templateId,
+            layout: layoutSettings,
+          }
         : null
       : { texSource },
   )
@@ -277,16 +280,15 @@ function ResumeEditor({
     // A dropped connection, a busy server or a rate limit clears up on its own; a rejected edit doesn't.
     retry: (count, error) =>
       count < 3 &&
+      !saveProblem(error) &&
       (!(error instanceof ApiError) ||
         error.status >= 500 ||
         error.status === 429),
-    onMutate: () => setSaveState('saving'),
     onSuccess: (version, payload) => {
       lastSaved.current = payload
       if (created) setEditedSinceCreate(true)
       onSaved(version.id)
       setHeadVersionId(version.id)
-      setSaveState((state) => (state === 'saving' ? 'saved' : state))
       // Keep the cached head in sync without remounting the editor.
       queryClient.setQueryData(
         queryKeys.resume(resume.id),
@@ -296,23 +298,26 @@ function ResumeEditor({
       queryClient.invalidateQueries({ queryKey: queryKeys.versions(resume.id) })
     },
     onError: (error) => {
-      setSaveState('error')
       if (error instanceof ApiError && error.code === 'VERSION_CONFLICT')
         setConflict(true)
     },
   })
 
   const draft = JSON.stringify(structured ? content : texSource)
+  const saveState: SaveState = save.isPending
+    ? 'saving'
+    : draft === lastSaved.current
+      ? 'saved'
+      : save.isError && save.variables === draft
+        ? 'error'
+        : 'unsaved'
   const saveError =
     saveState === 'error'
       ? (saveProblem(save.error) ?? "your edits couldn't be saved, try again")
       : null
   useEffect(() => {
-    if (draft !== lastSaved.current) setSaveState('unsaved')
-  }, [draft])
-  useEffect(() => {
-    unsaved.current = saveState !== 'saved'
-  }, [saveState])
+    setUnsaved(saveState !== 'saved')
+  }, [saveState, setUnsaved])
   // Re-armed when a save settles, so edits made while it was in flight still save; a draft that just failed waits for the next edit.
   useDebouncedEffect(
     () => {
@@ -377,7 +382,7 @@ function ResumeEditor({
     setConflict(false)
     if (loadLatest.current) {
       loadLatest.current = false
-      unsaved.current = false
+      setUnsaved(false)
       // The other head isn't one this editor saved, so the refetch remounts the editor on it.
       queryClient.invalidateQueries({ queryKey: queryKeys.resume(resume.id) })
     } else {
