@@ -663,6 +663,7 @@ function ResumeEditor({
             title={title}
             structured={structured}
             saveFirst={saveFirst}
+            onFixCompile={structured ? undefined : () => openAi('fix')}
           />
           <Tooltip>
             <TooltipTrigger asChild>
