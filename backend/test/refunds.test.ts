@@ -17,6 +17,7 @@ const query = (result: unknown, onWhere?: (condition: SQL) => void) => {
 const state = vi.hoisted(() => ({
   claims: [] as unknown[][],
   claimConditions: [] as unknown[],
+  earlierConditions: [] as unknown[],
   updates: 0,
   subscription: null as Record<string, unknown> | null,
   earlierRefund: false,
@@ -35,7 +36,7 @@ vi.mock("../src/db/index.js", () => {
       const q = query([]);
       q.from = (table: unknown) =>
         table === payments
-          ? query(state.earlierRefund ? [{ id: "older" }] : [])
+          ? query(state.earlierRefund ? [{ id: "older" }] : [], (c) => state.earlierConditions.push(c))
           : query(state.subscription ? [state.subscription] : []);
       return q;
     },
@@ -201,6 +202,14 @@ describe("requesting a refund", () => {
     state.claims = [[claimed]];
     state.used = { tailor: 3, draft: 3 };
     await expect(requestRefund("user_1", claimed.id)).resolves.toMatchObject({ refund: 9_000 });
+  });
+
+  it("counts a refund done by hand or waiting on Dodo as the account's one refund", async () => {
+    state.claims = [[claimed]];
+    await requestRefund("user_1", claimed.id);
+    const { sql } = new PgDialect({ casing: "snake_case" }).sqlToQuery(state.earlierConditions.at(-1) as SQL);
+    expect(sql).toContain('"payments"."refunded_at" is not null');
+    expect(sql).toContain('"payments"."id" <>');
   });
 
   it("gives each account one refund", async () => {

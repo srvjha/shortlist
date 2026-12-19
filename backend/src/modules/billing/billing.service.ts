@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { payments, subscriptions, users } from "../../db/schema/index.js";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
@@ -166,11 +166,18 @@ export const REFUND_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 // A refund is for trying the plan and not liking it, not for using it fully and getting the money back.
 export const REFUND_USE_LIMIT = 3;
 
-async function whyNotRefundable(userId: string, since: Date) {
+// A refund done by hand or still waiting on Dodo (refundedAt set, status still captured) counts as the one refund too.
+async function whyNotRefundable(userId: string, since: Date, paymentId: string) {
   const [earlier] = await db
     .select({ id: payments.id })
     .from(payments)
-    .where(and(eq(payments.userId, userId), eq(payments.status, "refunded")))
+    .where(
+      and(
+        eq(payments.userId, userId),
+        ne(payments.id, paymentId),
+        or(eq(payments.status, "refunded"), isNotNull(payments.refundedAt)),
+      ),
+    )
     .limit(1);
   if (earlier) return "Each account can get one refund, and yours has already had one.";
   const [tailored, written] = await Promise.all([
@@ -220,7 +227,7 @@ export async function getRefundQuote(userId: string, now = new Date()) {
     .orderBy(desc(payments.capturedAt))
     .limit(1);
   if (!row) return { quote: null, reason: null, status };
-  const reason = await whyNotRefundable(userId, row.capturedAt!);
+  const reason = await whyNotRefundable(userId, row.capturedAt!, row.id);
   if (reason) return { quote: null, reason, status };
   return {
     quote: {
@@ -284,7 +291,7 @@ export async function requestRefund(userId: string, paymentId: string, now = new
     .where(and(eq(payments.id, paymentId), refundable(userId, now)))
     .returning();
   if (!row) throw new ConflictError("Refunds are available once per payment, within 7 days of paying");
-  const reason = await whyNotRefundable(userId, row.capturedAt!);
+  const reason = await whyNotRefundable(userId, row.capturedAt!, row.id);
   const release = () =>
     db.update(payments).set({ refundedAt: null, updatedAt: keepUpdatedAt }).where(eq(payments.id, row.id));
 
@@ -328,6 +335,13 @@ export async function requestRefund(userId: string, paymentId: string, now = new
     if (!ours && lowBalance(error)) return refundByHand(userId, row, subscription?.providerSubscriptionId);
     if (!ours) {
       await release();
+      // Basic is already cancelled at Dodo by now, so the user must know it won't renew even though no money moved.
+      if (sent && subscription?.providerSubscriptionId)
+        throw new AppError(
+          502,
+          "REFUND_FAILED",
+          "Your plan is cancelled and won't renew, but the refund couldn't be sent. Try again in a moment.",
+        );
       throw error;
     }
     refundId = ours.refund_id;
