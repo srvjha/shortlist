@@ -181,6 +181,16 @@ export function PdfPreview({
         </div>
       )}
 
+      {url && failed && (
+        <p
+          role="status"
+          className="flex shrink-0 items-center gap-2 border-b px-3 py-2 text-sm text-muted-foreground"
+        >
+          <FileWarningIcon className="size-4 shrink-0" />
+          Preview couldn't update: {failed}
+        </p>
+      )}
+
       <div className="relative min-h-0 flex-1 bg-muted/60">
         {url ? (
           <div className="no-scrollbar size-full overflow-y-auto overscroll-contain">
