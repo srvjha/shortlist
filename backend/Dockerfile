@@ -52,6 +52,7 @@ COPY package.json ./
 # persist in a build cache so a template change only recompiles.
 COPY --from=build /app/dist/scripts/warm-tectonic.js ./dist/scripts/
 COPY --from=build /app/dist/lib/latex ./dist/lib/latex
+COPY --from=build /app/dist/lib/errors.js ./dist/lib/
 COPY --from=build /app/dist/schemas ./dist/schemas
 COPY --from=build /app/dist/templates ./dist/templates
 RUN --mount=type=cache,id=tectonic-downloads,target=/tmp/tex-downloads \
