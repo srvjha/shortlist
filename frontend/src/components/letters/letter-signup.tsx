@@ -21,7 +21,7 @@ export function LetterSignup({ text }: { text: string }) {
             <ArrowRightIcon data-icon="inline-end" />
           </Link>
         ) : (
-          <Link to="/login" search={{ mode: 'signup' }}>
+          <Link to="/login" search={{ mode: 'signup', redirect: '/letters' }}>
             Sign up free
             <ArrowRightIcon data-icon="inline-end" />
           </Link>

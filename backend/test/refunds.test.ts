@@ -16,7 +16,9 @@ const query = (result: unknown, onWhere?: (condition: SQL) => void) => {
 
 const state = vi.hoisted(() => ({
   claims: [] as unknown[][],
+  filters: [] as SQL[],
   claimConditions: [] as unknown[],
+  earlierConditions: [] as unknown[],
   updates: 0,
   subscription: null as Record<string, unknown> | null,
   earlierRefund: false,
@@ -35,8 +37,8 @@ vi.mock("../src/db/index.js", () => {
       const q = query([]);
       q.from = (table: unknown) =>
         table === payments
-          ? query(state.earlierRefund ? [{ id: "older" }] : [])
-          : query(state.subscription ? [state.subscription] : []);
+          ? query(state.earlierRefund ? [{ id: "older" }] : [], (c) => state.earlierConditions.push(c))
+          : query(state.subscription ? [state.subscription] : [], (c) => state.filters.push(c));
       return q;
     },
     transaction: async (run: (tx: unknown) => Promise<unknown>) => run(db),
@@ -61,7 +63,12 @@ vi.mock("../src/modules/billing/dodo.js", async (original) => ({
 }));
 
 import { payments } from "../src/db/schema/index.js";
-import { getRefundQuote, REFUND_WINDOW_MS, requestRefund } from "../src/modules/billing/billing.service.js";
+import {
+  cancelSubscription,
+  getRefundQuote,
+  REFUND_WINDOW_MS,
+  requestRefund,
+} from "../src/modules/billing/billing.service.js";
 
 const paid = { status: "succeeded", refunds: [] };
 const claimed = {
@@ -203,6 +210,14 @@ describe("requesting a refund", () => {
     await expect(requestRefund("user_1", claimed.id)).resolves.toMatchObject({ refund: 9_000 });
   });
 
+  it("counts a refund done by hand or waiting on Dodo as the account's one refund", async () => {
+    state.claims = [[claimed]];
+    await requestRefund("user_1", claimed.id);
+    const { sql } = new PgDialect({ casing: "snake_case" }).sqlToQuery(state.earlierConditions.at(-1) as SQL);
+    expect(sql).toContain('"payments"."refunded_at" is not null');
+    expect(sql).toContain('"payments"."id" <>');
+  });
+
   it("gives each account one refund", async () => {
     state.claims = [[{ ...claimed, capturedAt: new Date() }]];
     state.earlierRefund = true;
@@ -231,4 +246,13 @@ describe("the refund quote", () => {
   it("says nothing when no payment is in the window", async () => {
     await expect(getRefundQuote("user_1")).resolves.toEqual({ quote: null, reason: null, status: null });
   });
+});
+
+it("allows cancelling a past-due Basic subscription", async () => {
+  state.subscription = { ...proRow, status: "past_due" };
+  state.filters = [];
+  await cancelSubscription("user_1");
+  expect(new PgDialect().sqlToQuery(state.filters[0]!).params).toContain("past_due");
+  expect(remote.update).toHaveBeenCalledWith("sub_1", { cancel_at_next_billing_date: true });
+  expect(state.updates).toBe(1);
 });

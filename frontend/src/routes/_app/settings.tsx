@@ -311,6 +311,9 @@ function DataTab({ me }: { me: Me }) {
                     {me.username}
                   </span>{' '}
                   to confirm. Any active Basic subscription is cancelled too.
+                  Download any resume you want to keep first, and if you paid in
+                  the last 7 days, ask for your refund on the billing page
+                  before you delete.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <Input

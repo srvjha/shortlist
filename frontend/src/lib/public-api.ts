@@ -26,10 +26,9 @@ function forwardedHeaders() {
   const ip =
     getRequestHeader('x-real-ip') ??
     getRequestHeader('x-forwarded-for')?.split(',')[0]?.trim()
-  if (secret && ip) {
-    headers['x-shortlist-proxy'] = secret
-    headers['x-shortlist-client-ip'] = ip
-  }
+  // The secret also vouches for the visitor details in visitorHeaders.
+  if (secret) headers['x-shortlist-proxy'] = secret
+  if (secret && ip) headers['x-shortlist-client-ip'] = ip
   return headers
 }
 

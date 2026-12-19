@@ -39,6 +39,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ApiError, api, errorMessage, unwrap } from '@/lib/api/client'
+import { upgradeAction } from '@/lib/api/errors'
+import { jobBody } from '@/lib/job-input'
 import {
   customTemplatesQuery,
   profileQuery,
@@ -102,6 +104,8 @@ const starts = [
 
 // Set by the ATS checker and Roast my CV before sending someone here.
 const pendingJobKey = 'shortlist:pending-job'
+// Left by the ATS checker, so the resume just checked doesn't have to be uploaded again.
+const pendingResumeKey = 'shortlist:pending-resume'
 
 function NewResumePage() {
   const search = Route.useSearch()
@@ -143,14 +147,16 @@ function NewResumePage() {
   const [job, setJob] = useState('')
   useEffect(() => {
     const pending = sessionStorage.getItem(pendingJobKey)
-    if (!pending) return
+    const resumeText = sessionStorage.getItem(pendingResumeKey)
     sessionStorage.removeItem(pendingJobKey)
-    setJob((current) => current || pending)
+    sessionStorage.removeItem(pendingResumeKey)
+    if (pending) setJob((current) => current || pending)
+    if (resumeText) setPastedText((current) => current || resumeText)
   }, [])
   const typedJob = job.trim()
   // A short single line is a role ("Marketing intern"), not a pasted description or a link.
   const jobRole =
-    /^[^\n]{2,60}$/.test(typedJob) && !/^https?:\/\//.test(typedJob)
+    /^[^\n]{2,60}$/.test(typedJob) && 'rawText' in jobBody(typedJob)
       ? typedJob
       : ''
   // Asked after reading a resume when the job box was left empty: confirm the field we guessed, or name a role.
@@ -328,40 +334,29 @@ function NewResumePage() {
         from_review: !typedJob && Boolean(wanted),
       })
       const saveJob = async () =>
-        (
-          await unwrap(
-            api.POST('/v1/jobs', {
-              body: /^https?:\/\/\S+$/.test(wanted)
-                ? { sourceUrl: wanted }
-                : { rawText: wanted },
-            }),
-          )
-        ).id
-      // A blank or LaTeX resume doesn't need the job yet, so a job that can't be read never blocks it.
+        (await unwrap(api.POST('/v1/jobs', { body: jobBody(wanted) }))).id
+      // A job that can't be read never blocks making the resume; it can be added from the editor.
       const jobId = !wanted
         ? undefined
-        : canTailor
-          ? await saveJob()
-          : await saveJob().catch(() => {
-              toast.error(
-                "Couldn't read the job, so it wasn't saved. Add it later from Chat with AI.",
-              )
-              return undefined
-            })
+        : await saveJob().catch((error: unknown) => {
+            toast.error(
+              `The job wasn't added: ${errorMessage(error)} Add it from Chat with AI in the editor.`,
+            )
+            return undefined
+          })
       const resume = await unwrap(
         api.POST('/v1/resumes', { body: { ...body, jobId } }),
       )
       return { resume, jobId }
     },
     onSuccess: ({ resume, jobId }) => {
-      const tailor = canTailor ? jobId : undefined
       queryClient.invalidateQueries({ queryKey: ['resumes'] })
       queryClient.invalidateQueries({ queryKey: ['usage'] })
       if (jobId) queryClient.invalidateQueries({ queryKey: queryKeys.jobs })
       navigate({
         to: '/resumes/$resumeId',
         params: { resumeId: resume.id },
-        search: { created: true, ...(tailor && { tailor }) },
+        search: { created: true, ...(canTailor && jobId && { tailor: jobId }) },
       })
     },
     onError: (error) => {
@@ -370,7 +365,7 @@ function NewResumePage() {
           'Importing needs AI, which is not set up yet. Start fresh with a blank layout, or paste LaTeX code instead.',
         )
       } else {
-        toast.error(errorMessage(error))
+        toast.error(errorMessage(error), upgradeAction(error))
       }
     },
   })

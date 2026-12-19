@@ -269,12 +269,14 @@ export function HistoryPanel({
   resumeId,
   headVersionId,
   hasUnsavedChanges,
+  saveError,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   resumeId: string
   headVersionId: string | null
   hasUnsavedChanges: boolean
+  saveError?: string | null
 }) {
   const queryClient = useQueryClient()
   const { data: versions, isPending } = useQuery({
@@ -405,8 +407,9 @@ export function HistoryPanel({
                           )}
                           {!isCurrent && hasUnsavedChanges && (
                             <p className="w-full text-xs text-muted-foreground">
-                              Saving your edits... Restore is available once
-                              they're saved.
+                              {saveError
+                                ? `Fix this to continue: ${saveError}.`
+                                : "Saving your edits... Restore is available once they're saved."}
                             </p>
                           )}
                           <Button

@@ -6,7 +6,6 @@ export const queryKeys = {
   aiKeys: ['me', 'ai-keys'] as const,
   usage: ['usage'] as const,
   profile: ['profile'] as const,
-  templates: ['templates'] as const,
   customTemplates: ['custom-templates'] as const,
   customTemplate: (id: string) => ['custom-templates', id] as const,
   resumes: (archived = false) => ['resumes', { archived }] as const,
@@ -48,12 +47,6 @@ export const usageQuery = queryOptions({
 export const profileQuery = queryOptions({
   queryKey: queryKeys.profile,
   queryFn: () => unwrap(api.GET('/v1/profile')),
-})
-
-export const templatesQuery = queryOptions({
-  queryKey: queryKeys.templates,
-  queryFn: () => unwrap(api.GET('/v1/templates')),
-  staleTime: Infinity,
 })
 
 export const customTemplatesQuery = queryOptions({

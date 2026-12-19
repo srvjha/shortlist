@@ -3,13 +3,17 @@ import { useState } from 'react'
 import { toast } from '@/lib/toast'
 import { api, errorMessage, unwrap } from '@/lib/api/client'
 import { meQuery, queryKeys } from '@/lib/api/queries'
+import { activeOffer, usePricing } from '@/lib/pricing'
 import type { PaidPlan } from '@/lib/pricing'
+import { formatMoney } from '@/lib/format'
 
 export type { PaidPlan }
 
 // Sends the buyer to Dodo's checkout page for a plan from any page. Dodo brings them back to /billing.
 export function useCheckout({ enabled = true }: { enabled?: boolean } = {}) {
   const queryClient = useQueryClient()
+  const pricing = usePricing()
+  const displayed = activeOffer(pricing) ?? pricing
   const { data: me } = useQuery({ ...meQuery, enabled })
   const [waiting, setWaiting] = useState(false)
 
@@ -58,6 +62,13 @@ export function useCheckout({ enabled = true }: { enabled?: boolean } = {}) {
       const session = await unwrap(
         api.POST('/v1/checkouts', { body: { plan } }),
       )
+      if (
+        session.amount > displayed[plan] &&
+        !window.confirm(
+          `The price has changed. Continue to checkout at ${formatMoney(session.amount, session.currency)}${plan === 'pro' ? ' per month' : ' once'} before tax?`,
+        )
+      )
+        return
       window.location.assign(session.url)
     },
     onError: (error) => toast.error(errorMessage(error)),

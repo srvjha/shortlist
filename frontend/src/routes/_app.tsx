@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute, redirect } from '@tanstack/react-router'
 import { AppSidebar } from '@/components/app/app-sidebar'
 import { GuestBanner } from '@/components/app/guest-banner'
+import { UpgradeDialog } from '@/components/app/upgrade-card'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { getSession } from '@/lib/auth-client'
 import { identifyUser } from '@/lib/analytics'
@@ -30,6 +31,7 @@ function AppLayout() {
       >
         <GuestBanner />
         <Outlet />
+        <UpgradeDialog />
       </SidebarInset>
     </SidebarProvider>
   )

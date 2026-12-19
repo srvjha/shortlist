@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import { describe, expect, it } from "vitest";
-import { clientIp } from "../src/middleware/rate-limit.js";
+import { clientIp, fromProxy } from "../src/middleware/rate-limit.js";
 
 const secret = "s".repeat(64);
 const request = (headers: Record<string, string>) =>
@@ -21,5 +21,13 @@ describe("client IP for rate limits", () => {
   it("falls back to the connection IP when no secret is configured", () => {
     const req = request({ "x-shortlist-proxy": secret, "x-shortlist-client-ip": "203.0.113.9" });
     expect(clientIp(req, undefined)).toBe("76.76.21.1");
+  });
+});
+
+describe("forwarded visitor details", () => {
+  it("are believed only with the shared secret", () => {
+    expect(fromProxy(request({ "x-shortlist-proxy": secret }), secret)).toBe(true);
+    expect(fromProxy(request({ "x-shortlist-proxy": "guess" }), secret)).toBe(false);
+    expect(fromProxy(request({}), secret)).toBe(false);
   });
 });

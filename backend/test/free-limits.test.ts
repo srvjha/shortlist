@@ -79,8 +79,14 @@ describe("Free AI limits", () => {
       const refused = await assertAiQuota("user_1", kind).catch((error) => error);
       expect(refused).toMatchObject({ status: 402, code: "QUOTA_EXCEEDED" });
       // No reset date: a lifetime allowance doesn't come back next month.
+      expect(refused.details.canUpgrade).toBe(true);
       expect(refused.details.resetsAt).toBeUndefined();
     }
+  });
+
+  it("does not offer an upgrade for the shared import cap", async () => {
+    state.counts = [20];
+    await expect(assertAiQuota("user_1", "import")).rejects.toMatchObject({ details: { canUpgrade: false } });
   });
 
   it("keeps compile fixes apart from the one edit, with a monthly cap", async () => {
@@ -102,6 +108,8 @@ describe("Free AI limits", () => {
     state.counts = [59];
     await expect(assertAiQuota("user_1", "tailor")).resolves.toBeUndefined();
     state.counts = [60];
+    await expect(assertAiQuota("user_1", "tailor")).rejects.toMatchObject({ details: { canUpgrade: false } });
+    state.counts = [60];
     const refused = await assertAiQuota("user_1", "tailor").catch((error) => error);
     expect(refused.details.resetsAt).toBeInstanceOf(Date);
   });
@@ -113,6 +121,13 @@ describe("resume cap", () => {
     await expect(assertResumeQuota("user_1")).resolves.toBeUndefined();
     state.counts = [1];
     await expect(assertResumeQuota("user_1")).rejects.toMatchObject({ status: 402, code: "QUOTA_EXCEEDED" });
+  });
+
+  it("takes a per-user lock when checked inside the insert's transaction", async () => {
+    state.counts = [0];
+    const execute = vi.fn(async () => undefined);
+    await assertResumeQuota("user_1", { select, execute } as never);
+    expect(execute).toHaveBeenCalledTimes(1);
   });
 
   it("doesn't cap paid plans in practice", async () => {

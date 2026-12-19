@@ -63,4 +63,12 @@ describe("project drafts", () => {
       expect.anything(),
     );
   });
+
+  it("never sends a path of dots to the GitHub API", async () => {
+    const fetchMock = vi.fn(async () => ok(readme));
+    vi.stubGlobal("fetch", fetchMock);
+    generateStructured.mockResolvedValue({ data: { name: "X", technologies: [], bullets: [] }, runId: "r" });
+    await createProjectDraft("user_1", { url: "https://github.com/../user" }).catch(() => undefined);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("https://api.github.com"))).toBe(false);
+  });
 });

@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { env } from "../config/env.js";
+import { logger } from "../lib/logger.js";
 import * as schema from "./schema/index.js";
 
 // Explicit limits, so a stuck database fails requests in seconds instead of leaving them hanging.
@@ -12,5 +13,8 @@ export const pool = new Pool({
   idleTimeoutMillis: 30_000,
   ...(process.env.DB_NO_STATEMENT_TIMEOUT ? {} : { statement_timeout: 15_000 }),
 });
+
+// Without a listener, Postgres dropping an idle connection emits an unhandled error that exits the process.
+pool.on("error", (err) => logger.error({ err }, "pg idle client error"));
 
 export const db = drizzle({ client: pool, schema, casing: "snake_case" });

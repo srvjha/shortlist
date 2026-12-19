@@ -1,3 +1,4 @@
+import { openUpgrade } from '@/lib/upgrade'
 import { ApiError } from './client'
 
 // Friendly copy for errors people can act on; anything else falls back to the server message.
@@ -14,13 +15,20 @@ export function aiErrorMessage(error: unknown) {
   return 'Something went wrong. Try again.'
 }
 
-// For an error toast: when the error is a plan limit, offers the way to more instead of the Report button.
-export const upgradeAction = (error: unknown) =>
-  error instanceof ApiError && error.code === 'QUOTA_EXCEEDED'
-    ? {
-        action: {
-          label: 'See plans',
-          onClick: () => window.location.assign('/pricing'),
-        },
-      }
-    : undefined
+// For an error toast: a plan limit opens the upgrade dialog in place, and the toast keeps a way back to it.
+export function upgradeAction(error: unknown) {
+  if (
+    !(error instanceof ApiError) ||
+    (error.code !== 'PLAN_REQUIRED' &&
+      !(
+        error.code === 'QUOTA_EXCEEDED' &&
+        (error.details as { canUpgrade?: boolean } | undefined)?.canUpgrade ===
+          true
+      ))
+  )
+    return undefined
+  openUpgrade(error.message)
+  return {
+    action: { label: 'See plans', onClick: () => openUpgrade(error.message) },
+  }
+}

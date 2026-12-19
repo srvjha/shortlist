@@ -50,9 +50,9 @@ export function LayoutMenu({
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
-            <Button variant="outline" className="hidden md:inline-flex">
+            <Button variant="outline" aria-label="Layout">
               <SlidersHorizontalIcon data-icon="inline-start" />
-              Layout
+              <span className="max-sm:hidden">Layout</span>
             </Button>
           </PopoverTrigger>
         </TooltipTrigger>

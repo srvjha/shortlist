@@ -36,10 +36,6 @@ export type CustomTemplateSummary = ResponseData<
   '/v1/custom-templates',
   'get'
 >[number]
-export type CustomTemplate = ResponseData<
-  '/v1/custom-templates/{customTemplateId}',
-  'get'
->
 export type Analytics = ResponseData<'/v1/analytics', 'get'>
 export type Insights = ResponseData<'/v1/analytics/insights', 'get'>
 export type ResumeSummary = ResponseData<'/v1/resumes', 'get'>[number]
@@ -48,12 +44,7 @@ export type VersionSummary = ResponseData<
   '/v1/resumes/{resumeId}/versions',
   'get'
 >[number]
-export type VersionDetail = ResponseData<
-  '/v1/resumes/{resumeId}/versions/{versionId}',
-  'get'
->
 export type Job = ResponseData<'/v1/jobs/{jobId}', 'get'>
-export type JobSummary = ResponseData<'/v1/jobs', 'get'>[number]
 export type Suggestion = ResponseData<
   '/v1/resumes/{resumeId}/suggestions/{suggestionId}',
   'get'
@@ -61,11 +52,6 @@ export type Suggestion = ResponseData<
 export type SuggestionOperation = Suggestion['operations'][number]
 export type Coverage = ResponseData<'/v1/resumes/{resumeId}/coverage', 'get'>
 export type ShareLink = ResponseData<'/v1/share-links/{shareLinkId}', 'get'>
-export type ShareLinkStats = ResponseData<
-  '/v1/share-links/{shareLinkId}/stats',
-  'get'
->
-export type Subscription = ResponseData<'/v1/subscription', 'get'>
 export type PublicProfile = ResponseData<'/v1/public/users/{username}', 'get'>
 export type PublicResume = ResponseData<
   '/v1/public/users/{username}/resumes/{slug}',

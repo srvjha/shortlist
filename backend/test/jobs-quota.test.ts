@@ -14,6 +14,8 @@ vi.mock("../src/db/index.js", () => ({
 vi.mock("../src/lib/analytics.js", () => ({ track: vi.fn() }));
 const generateStructured = vi.hoisted(() => vi.fn());
 vi.mock("../src/lib/ai/generate.js", () => ({ generateStructured }));
+const readWebPage = vi.hoisted(() => vi.fn());
+vi.mock("../src/lib/web-page.js", () => ({ readWebPage }));
 
 import { createJob } from "../src/modules/jobs/jobs.service.js";
 
@@ -32,5 +34,12 @@ describe("job creation", () => {
     expect(call.prompt).toContain("<role>");
     expect(call.system).toContain("only the role");
     expect(call.quota).toBe("job");
+  });
+
+  it("refuses a login wall instead of reading it as a job", async () => {
+    readWebPage.mockResolvedValue(`Sign in to view this job. ${"Join LinkedIn to see who you know. ".repeat(8)}`);
+    await expect(createJob("user_1", { sourceUrl: "https://www.linkedin.com/jobs/view/1" })).rejects.toMatchObject({
+      code: "JOB_URL_UNREADABLE",
+    });
   });
 });

@@ -81,7 +81,7 @@ function ResignationLetterPage() {
       <div className="mt-12">
         <ResignationForm />
       </div>
-      <LetterSignup text="Sign up to save this letter and download it as a PDF that matches your resume." />
+      <LetterSignup text="Sign up to write your letters in Shortlist, saved next to your resume, with a PDF that matches it. Copy this one first: it isn't carried over." />
       <section
         aria-labelledby="resign-faq"
         className="mt-24 grid gap-10 lg:grid-cols-[1fr_1.4fr]"

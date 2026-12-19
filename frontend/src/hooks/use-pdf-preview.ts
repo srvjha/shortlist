@@ -35,7 +35,10 @@ export function usePdfPreview(input: PreviewInput, delay = 700) {
     loading: false,
     failed: null,
   })
-  const key = input ? JSON.stringify(input) : null
+  const key =
+    input && !('texSource' in input && !input.texSource.trim())
+      ? JSON.stringify(input)
+      : null
   const controller = useRef<AbortController | null>(null)
   const shownUrl = useRef<string | null>(null)
 

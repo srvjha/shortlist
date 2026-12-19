@@ -15,6 +15,7 @@ const schedules: Record<MaintenanceTask, Schedule> = {
   "purge-old-uploads": { hour: 2, minute: 45 },
   "purge-compiled-pdfs": { hour: 3, minute: 0 },
   "purge-guest-users": { hour: 3, minute: 0 },
+  "check-backup-age": { hour: 10, minute: 0 },
 };
 
 const clock = new Intl.DateTimeFormat("en-GB", {
@@ -101,3 +102,4 @@ async function shutdown() {
 
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
+process.on("unhandledRejection", (err) => logger.error({ err }, "Unhandled rejection"));

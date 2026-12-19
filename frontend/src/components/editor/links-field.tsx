@@ -47,6 +47,7 @@ export function LinksEditor({
             <Input
               id={`${idPrefix}-label-${index}`}
               value={link.label}
+              maxLength={40}
               placeholder={labelPlaceholder}
               onChange={(event) => update(index, { label: event.target.value })}
             />

@@ -93,8 +93,12 @@ function EditorRoute() {
   // Autosaves move the head too, so only a head this editor didn't save (restore, AI changes) remounts it.
   const [ownHeads] = useState(() => new Set<string>())
   const [editorKey, setEditorKey] = useState<string | null>(null)
+  // Set while the editor holds edits it hasn't saved. Another tab's head then waits: saving those edits raises the
+  // conflict dialog instead of a remount silently dropping them.
+  const [unsaved, setUnsaved] = useState(false)
   const head = resume?.headVersionId ?? null
-  if (head && head !== editorKey && !ownHeads.has(head)) setEditorKey(head)
+  if (head && head !== editorKey && !ownHeads.has(head) && !unsaved)
+    setEditorKey(head)
 
   if (isPending) {
     return (
@@ -121,6 +125,7 @@ function EditorRoute() {
       aiOpen={aiOpen}
       onAiOpenChange={setAiOpen}
       onSaved={(versionId) => ownHeads.add(versionId)}
+      setUnsaved={setUnsaved}
     />
   )
 }
@@ -130,15 +135,18 @@ function ResumeEditor({
   aiOpen,
   onAiOpenChange,
   onSaved,
+  setUnsaved,
 }: {
   resume: ResumeDetail
   aiOpen: boolean
   onAiOpenChange: (open: boolean) => void
   onSaved: (versionId: string) => void
+  setUnsaved: (value: boolean) => void
 }) {
   useCollapsedSidebar()
   const docked = useMediaQuery('(min-width: 1280px)')
   const wide = useMediaQuery('(min-width: 1024px)')
+  const tablet = useMediaQuery('(min-width: 768px)')
   const showAi = docked && aiOpen
   // Panel widths are remembered per browser, separately with and without the AI panel.
   const layout = useDefaultLayout({
@@ -198,7 +206,6 @@ function ResumeEditor({
   const [templateId, setTemplateId] = useState(resume.templateId ?? 'developer')
   const [layoutSettings, setLayoutSettings] = useState(resume.layout)
   const [pageLimit, setPageLimit] = useState(resume.pageLimit)
-  const [saveState, setSaveState] = useState<SaveState>('saved')
   const [pane, setPane] = useState<'edit' | 'preview'>('edit')
   const { tailor, created, ats } = Route.useSearch()
   const navigate = useNavigate()
@@ -233,22 +240,27 @@ function ResumeEditor({
   const preview = usePdfPreview(
     structured
       ? content
-        ? { content: savable(content), templateId, layout: layoutSettings }
+        ? {
+            content: savable(content, true),
+            templateId,
+            layout: layoutSettings,
+          }
         : null
       : { texSource },
   )
 
   // A save made on a head that another tab or a restore has since moved comes back as a conflict.
   const [conflict, setConflict] = useState(false)
-  const overwrite = useRef(false)
   const loadLatest = useRef(false)
 
   const save = useMutation({
-    mutationFn: (payload: string) => {
-      const baseVersionId = overwrite.current
-        ? undefined
-        : (headVersionId ?? undefined)
-      overwrite.current = false
+    mutationFn: ({
+      payload,
+      baseVersionId,
+    }: {
+      payload: string
+      baseVersionId?: string
+    }) => {
       return unwrap(
         api.POST('/v1/resumes/{resumeId}/versions', {
           params: { path: { resumeId: resume.id } },
@@ -266,13 +278,14 @@ function ResumeEditor({
         }),
       )
     },
-    onMutate: () => setSaveState('saving'),
-    onSuccess: (version, payload) => {
+    // Only a rate limit clearly rejected the write. A lost response or 5xx can follow a committed version.
+    retry: (count, error) =>
+      count < 3 && error instanceof ApiError && error.status === 429,
+    onSuccess: (version, { payload }) => {
       lastSaved.current = payload
       if (created) setEditedSinceCreate(true)
       onSaved(version.id)
       setHeadVersionId(version.id)
-      setSaveState((state) => (state === 'saving' ? 'saved' : state))
       // Keep the cached head in sync without remounting the editor.
       queryClient.setQueryData(
         queryKeys.resume(resume.id),
@@ -282,27 +295,43 @@ function ResumeEditor({
       queryClient.invalidateQueries({ queryKey: queryKeys.versions(resume.id) })
     },
     onError: (error) => {
-      setSaveState('error')
       if (error instanceof ApiError && error.code === 'VERSION_CONFLICT')
         setConflict(true)
     },
   })
 
   const draft = JSON.stringify(structured ? content : texSource)
+  const saveState: SaveState = save.isPending
+    ? 'saving'
+    : draft === lastSaved.current
+      ? 'saved'
+      : save.isError && save.variables.payload === draft
+        ? 'error'
+        : 'unsaved'
+  const saveError =
+    saveState === 'error'
+      ? (saveProblem(save.error) ?? "your edits couldn't be saved, try again")
+      : null
   useEffect(() => {
-    if (draft !== lastSaved.current) setSaveState('unsaved')
-  }, [draft])
+    setUnsaved(saveState !== 'saved')
+  }, [saveState, setUnsaved])
   // Re-armed when a save settles, so edits made while it was in flight still save; a draft that just failed waits for the next edit.
   useDebouncedEffect(
     () => {
-      const failed = save.isError && save.variables === draft
+      const failed = save.isError && save.variables.payload === draft
+      // An emptied LaTeX source (select all, then paste) is mid-edit, not a resume to save.
+      const emptyTex = !structured && !texSource.trim()
       if (
         draft !== lastSaved.current &&
         !save.isPending &&
         !failed &&
-        !conflict
+        !conflict &&
+        !emptyTex
       )
-        save.mutate(draft)
+        save.mutate({
+          payload: draft,
+          baseVersionId: headVersionId ?? undefined,
+        })
     },
     [draft, save.isPending],
     1500,
@@ -325,11 +354,11 @@ function ResumeEditor({
     const step = flushStep({
       unsaved: draft !== lastSaved.current,
       saving: save.isPending,
-      failed: conflict || (save.isError && save.variables === draft),
+      failed: conflict || (save.isError && save.variables.payload === draft),
     })
     if (step === 'wait') return
     if (step === 'save') {
-      save.mutate(draft)
+      save.mutate({ payload: draft, baseVersionId: headVersionId ?? undefined })
       return
     }
     const waiters = saveWaiters.current
@@ -353,11 +382,11 @@ function ResumeEditor({
     setConflict(false)
     if (loadLatest.current) {
       loadLatest.current = false
+      setUnsaved(false)
       // The other head isn't one this editor saved, so the refetch remounts the editor on it.
       queryClient.invalidateQueries({ queryKey: queryKeys.resume(resume.id) })
     } else {
-      overwrite.current = true
-      save.mutate(draft)
+      save.mutate({ payload: draft })
     }
   }
 
@@ -479,10 +508,76 @@ function ResumeEditor({
       content={content}
       texSource={structured ? null : texSource}
       hasUnsavedChanges={saveState !== 'saved'}
+      saveError={saveError}
       suggestion={suggestion}
       setSuggestion={setSuggestion}
       checkAtsOnOpen={Boolean(ats)}
+      tailorOnOpen={Boolean(tailor)}
     />
+  )
+
+  // On phones these and History sit next to the Edit and Preview tabs, so the name keeps room in the header.
+  const templateMenus = (
+    <>
+      {structured && (
+        <Popover open={pickingTemplate} onOpenChange={setPickingTemplate}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              aria-label={`Template: ${currentTemplate?.name ?? ''}`}
+              className="w-28 justify-between sm:w-40"
+            >
+              <span className="truncate">{currentTemplate?.name}</span>
+              <ChevronDownIcon data-icon="inline-end" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            className="@container max-h-[min(40rem,80svh)] w-[min(52rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain"
+          >
+            <TemplatePicker
+              value={templateId}
+              onChange={(value) => {
+                setTemplateId(value)
+                update.mutate({ templateId: value })
+                setPickingTemplate(false)
+              }}
+              description="Your content stays the same; only the look changes."
+              options={layoutOptions()}
+              previews={false}
+            />
+          </PopoverContent>
+        </Popover>
+      )}
+      {structured && (
+        <LayoutMenu
+          value={layoutSettings}
+          templateFontSize={currentTemplate?.fontSize ?? 10}
+          onChange={(next) => {
+            setLayoutSettings(next)
+            update.mutate({ layout: next })
+          }}
+        />
+      )}
+    </>
+  )
+
+  const historyButton = (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="History"
+          onClick={() => setHistoryOpen(true)}
+        >
+          <HistoryIcon />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        Every save is kept. Compare or restore older versions.
+      </TooltipContent>
+    </Tooltip>
   )
 
   return (
@@ -511,10 +606,18 @@ function ResumeEditor({
             if (!next) setTitle(resume.title)
             else if (next !== resume.title) update.mutate({ title: next })
           }}
-          className="h-9 max-w-xs border-transparent bg-transparent px-2 font-medium shadow-none hover:border-input focus-visible:border-input"
+          className="h-9 max-w-xs min-w-0 text-ellipsis border-transparent bg-transparent px-2 font-medium shadow-none hover:border-input focus-visible:border-input"
         />
-        <div className="hidden sm:block">
-          <SaveStatus state={saveState} problem={saveProblem(save.error)} />
+        <div className="shrink-0">
+          <SaveStatus
+            state={saveState}
+            problem={saveProblem(save.error)}
+            onRetry={
+              save.isError && !conflict
+                ? () => save.mutate(save.variables)
+                : undefined
+            }
+          />
         </div>
         <div className="ml-auto flex items-center gap-2">
           <ToggleGroup
@@ -543,46 +646,7 @@ function ResumeEditor({
               LaTeX
             </ToggleGroupItem>
           </ToggleGroup>
-          {structured && (
-            <Popover open={pickingTemplate} onOpenChange={setPickingTemplate}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  aria-label={`Template: ${currentTemplate?.name ?? ''}`}
-                  className="hidden w-40 justify-between md:flex"
-                >
-                  <span className="truncate">{currentTemplate?.name}</span>
-                  <ChevronDownIcon data-icon="inline-end" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                className="@container max-h-[min(40rem,80svh)] w-[min(52rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain"
-              >
-                <TemplatePicker
-                  value={templateId}
-                  onChange={(value) => {
-                    setTemplateId(value)
-                    update.mutate({ templateId: value })
-                    setPickingTemplate(false)
-                  }}
-                  description="Your content stays the same; only the look changes."
-                  options={layoutOptions()}
-                  previews={false}
-                />
-              </PopoverContent>
-            </Popover>
-          )}
-          {structured && (
-            <LayoutMenu
-              value={layoutSettings}
-              templateFontSize={currentTemplate?.fontSize ?? 10}
-              onChange={(next) => {
-                setLayoutSettings(next)
-                update.mutate({ layout: next })
-              }}
-            />
-          )}
+          {tablet && templateMenus}
           {wide && (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -603,21 +667,7 @@ function ResumeEditor({
               </TooltipContent>
             </Tooltip>
           )}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="History"
-                onClick={() => setHistoryOpen(true)}
-              >
-                <HistoryIcon />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              Every save is kept. Compare or restore older versions.
-            </TooltipContent>
-          </Tooltip>
+          {tablet && historyButton}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -636,6 +686,7 @@ function ResumeEditor({
             title={title}
             structured={structured}
             saveFirst={saveFirst}
+            onFixCompile={structured ? undefined : () => openAi('fix')}
           />
           <Tooltip>
             <TooltipTrigger asChild>
@@ -667,7 +718,7 @@ function ResumeEditor({
         </div>
       </header>
 
-      <div className="flex shrink-0 justify-center border-b py-2 lg:hidden">
+      <div className="flex shrink-0 items-center justify-center gap-2 border-b px-3 py-2 lg:hidden">
         <Tabs
           value={pane}
           onValueChange={(value) => setPane(value as typeof pane)}
@@ -677,6 +728,8 @@ function ResumeEditor({
             <TabsTrigger value="preview">Preview</TabsTrigger>
           </TabsList>
         </Tabs>
+        {!tablet && templateMenus}
+        {!tablet && historyButton}
       </div>
 
       {wide ? (
@@ -748,6 +801,7 @@ function ResumeEditor({
         resumeId={resume.id}
         headVersionId={headVersionId}
         hasUnsavedChanges={saveState !== 'saved'}
+        saveError={saveError}
       />
       <ConfirmDialog
         open={conflict}

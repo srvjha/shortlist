@@ -34,8 +34,18 @@ afterAll(() => server.close());
 
 // An unknown /v1 path still passes through the limiter, then answers 404, so no database is needed.
 const hit = (cookie?: string) => fetch(`${base}/v1/no-such-thing`, { headers: cookie ? { cookie } : {} });
-const statuses = async (n: number, cookie?: string) =>
-  Promise.all(Array.from({ length: n }, () => hit(cookie).then((r) => r.status)));
+// Keep the request count inside one limiter window without overflowing the local TCP listen backlog.
+async function statuses(n: number, cookie?: string) {
+  const results: number[] = [];
+  for (let i = 0; i < n; i += 25) {
+    const batch = await Promise.all(Array.from({ length: Math.min(25, n - i) }, () => hit(cookie)));
+    for (const response of batch) {
+      await response.text();
+      results.push(response.status);
+    }
+  }
+  return results;
+}
 
 describe("API rate limit", () => {
   it("gives each signed-in user their own allowance, even on one shared IP", async () => {

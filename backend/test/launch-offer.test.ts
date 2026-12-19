@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { launchOffer } from "../src/modules/billing/dodo.js";
 
 const ends = new Date("2027-01-31T23:59:59+05:30");
@@ -27,5 +27,15 @@ describe("launchOffer", () => {
     expect(launchOffer({ ...config, LAUNCH_OFFER_CODE: undefined })).toBeNull();
     expect(launchOffer({ ...config, LAUNCH_OFFER_PERCENT: undefined })).toBeNull();
     expect(launchOffer({ ...config, LAUNCH_OFFER_ENDS: undefined })).toBeNull();
+  });
+});
+
+describe("LAUNCH_OFFER_ENDS", () => {
+  it("reads a bare date as the end of that day in India", async () => {
+    vi.stubEnv("LAUNCH_OFFER_ENDS", "2027-01-31");
+    vi.resetModules();
+    const { env } = await import("../src/config/env.js");
+    expect(env.LAUNCH_OFFER_ENDS).toEqual(new Date("2027-01-31T23:59:59+05:30"));
+    vi.unstubAllEnvs();
   });
 });

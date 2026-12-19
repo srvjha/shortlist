@@ -8,10 +8,19 @@ export async function fetchFile(path: string) {
     const body = (await response.json().catch(() => ({}))) as {
       error?: { code?: string; message?: string; details?: unknown }
     }
+    // A failed compile says which LaTeX error stopped it, not only that it failed.
+    const first = (
+      body.error?.details as
+        { line?: number | null; message?: string }[] | undefined
+    )?.[0]
+    const detail =
+      body.error?.code === 'COMPILE_FAILED' && first?.message
+        ? `: ${first.line ? `line ${first.line}, ` : ''}${first.message}`
+        : ''
     throw new ApiError(
       response.status,
       body.error?.code ?? 'UNKNOWN',
-      body.error?.message ?? 'Download failed',
+      (body.error?.message ?? 'Download failed') + detail,
       body.error?.details,
     )
   }
