@@ -39,6 +39,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ApiError, api, errorMessage, unwrap } from '@/lib/api/client'
+import { upgradeAction } from '@/lib/api/errors'
 import { jobBody } from '@/lib/job-input'
 import {
   customTemplatesQuery,
@@ -365,7 +366,7 @@ function NewResumePage() {
           'Importing needs AI, which is not set up yet. Start fresh with a blank layout, or paste LaTeX code instead.',
         )
       } else {
-        toast.error(errorMessage(error))
+        toast.error(errorMessage(error), upgradeAction(error))
       }
     },
   })
