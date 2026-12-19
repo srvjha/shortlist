@@ -11,9 +11,12 @@ assert.deepEqual(jobBody('linkedin.com/jobs/view/123'), {
 assert.deepEqual(jobBody('www.naukri.com/job-listings-1'), {
   sourceUrl: 'https://www.naukri.com/job-listings-1',
 })
-assert.deepEqual(jobBody('Marketing intern https://example.com/jobs/9'), {
-  sourceUrl: 'https://example.com/jobs/9',
-})
+for (const role of [
+  'Marketing intern https://www.linkedin.com/jobs/view/123',
+  'linkedin.com/jobs/view/123 Marketing intern',
+  'https://example.com/jobs/9 Marketing intern',
+])
+  assert.deepEqual(jobBody(role), { rawText: role })
 assert.deepEqual(jobBody('Node.js developer'), { rawText: 'Node.js developer' })
 assert.deepEqual(jobBody('Full stack engineer'), {
   rawText: 'Full stack engineer',
