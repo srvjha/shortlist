@@ -173,7 +173,7 @@ function EntryFields({
             label="Degree"
             maxLength={200}
             value={e.degree}
-            placeholder="Bachelor of Technology"
+            placeholder="Bachelor of Commerce"
             onChange={(v) => set({ ...e, degree: v })}
           />
           <TextField
@@ -181,7 +181,7 @@ function EntryFields({
             label="Field of study"
             maxLength={200}
             value={e.field}
-            placeholder="Computer Science"
+            placeholder="Finance"
             onChange={(v) => set({ ...e, field: v })}
           />
           <TextField
@@ -234,7 +234,7 @@ function EntryFields({
             id={id('tech')}
             label="Technologies"
             value={e.technologies}
-            placeholder="Next.js, Postgres, Redis"
+            placeholder="Excel, Canva, SQL"
             onChange={(technologies) => set({ ...e, technologies })}
           />
           <MonthField
@@ -555,7 +555,7 @@ function SkillsEditor({
             <Input
               id={`${group.id}-name`}
               value={group.name}
-              placeholder="Languages"
+              placeholder="Tools"
               onChange={(event) =>
                 setGroups(
                   section.groups.map((g, i) =>
@@ -570,7 +570,7 @@ function SkillsEditor({
             label="Skills, separated by commas"
             hideLabel={index > 0}
             value={group.items}
-            placeholder="TypeScript, Go, Python"
+            placeholder="Excel, Google Analytics, Python"
             onChange={(items) =>
               setGroups(
                 section.groups.map((g, i) =>

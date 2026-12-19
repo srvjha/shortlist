@@ -3,12 +3,12 @@ export const checkExamples: Partial<
   Record<string, { before: string; after: string }>
 > = {
   'action-verbs': {
-    before: 'Responsible for the payment module',
-    after: 'Built the payment module in Go, used by 2M customers a month',
+    before: 'Responsible for the brand Instagram page',
+    after: 'Grew the brand Instagram page from 2k to 15k followers in 6 months',
   },
   quantified: {
-    before: 'Improved the website speed',
-    after: 'Cut page load time from 4s to 1.2s for 50k monthly visitors',
+    before: 'Improved the month-end close',
+    after: 'Cut the month-end close from 8 days to 5 for 40 cost centres',
   },
   'bullet-length': {
     before:
@@ -34,8 +34,8 @@ export const checkExamples: Partial<
     after: 'Jun 2023 - Aug 2023 · Jun 2022 - Mar 2023',
   },
   'title-headline': {
-    before: 'Aarav Sharma / B.Tech CSE, 2025',
-    after: 'Aarav Sharma / Backend Engineer, Go and PostgreSQL',
+    before: 'Aarav Sharma / B.Com, 2025',
+    after: 'Aarav Sharma / Financial Analyst, Excel and SQL',
   },
   acronyms: {
     before: 'ML, NLP, CI/CD',
