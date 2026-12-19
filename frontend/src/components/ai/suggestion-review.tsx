@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { AlertTriangleIcon, SparklesIcon } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -95,13 +95,14 @@ export function SuggestionReview({
   })
 
   const { costUsdMicros, byok } = suggestion
-  const cost = typeof costUsdMicros === 'number' && (
+  // Only someone paying the provider themselves needs the price of a run.
+  const cost = byok && typeof costUsdMicros === 'number' && (
     <p className="text-xs text-muted-foreground">
       This run cost{' '}
       {costUsdMicros > 0 && costUsdMicros < 10_000
         ? `less than ${formatUsd(10_000)}`
         : formatUsd(costUsdMicros)}
-      {byok && ' on your own key'}
+      {' on your own key'}
     </p>
   )
 
@@ -183,9 +184,23 @@ export function SuggestionReview({
               aria-hidden
               className="mt-0.5 size-3.5 shrink-0"
             />
-            {safeIds.length > 0
-              ? `Apply all leaves out ${flaggedCount} ${flaggedCount === 1 ? 'change that may add a fact' : 'changes that may add facts'} you never gave. Review to include ${flaggedCount === 1 ? 'it' : 'them'}.`
-              : 'These changes may add facts you never gave. Review them before applying.'}
+            <span>
+              {safeIds.length > 0
+                ? `Apply all leaves out ${flaggedCount} ${flaggedCount === 1 ? 'change that may add a fact' : 'changes that may add facts'} you never gave: `
+                : 'These changes may add facts you never gave: '}
+              {suggestion.operations
+                .filter((op) => op.flags.length > 0)
+                .map((op, index) => (
+                  <Fragment key={op.id}>
+                    {index > 0 && ', '}
+                    <OperationTitle op={op} content={content} />
+                  </Fragment>
+                ))}
+              .{' '}
+              {safeIds.length > 0
+                ? `Review to include ${flaggedCount === 1 ? 'it' : 'them'}.`
+                : 'Review them before applying.'}
+            </span>
           </p>
         )}
         {hasUnsavedChanges && (

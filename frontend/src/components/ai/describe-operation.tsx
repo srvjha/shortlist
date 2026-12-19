@@ -49,8 +49,17 @@ function labelFor(content: ResumeContent, id: string): string {
   const group = content.sections
     .flatMap((s) => (s.type === 'skills' ? s.groups : []))
     .find((g) => g.id === id)
-  if (group) return `${group.name} skills`
+  if (group)
+    return /skills?$/i.test(group.name) ? group.name : `${group.name} skills`
   return 'an item'
+}
+
+// The opening of a bullet, so a list of rewrites says which bullet each one is.
+function firstWords(text: string | undefined) {
+  const words =
+    text && withoutLinks(text).replaceAll('**', '').trim().split(/\s+/)
+  if (!words || !words[0]) return undefined
+  return `“${words.slice(0, 6).join(' ')}${words.length > 6 ? '…' : ''}”`
 }
 
 // Shows **bold** markers as bold so reviewers see what the resume will look like.
@@ -75,9 +84,18 @@ export function OperationTitle({
 }) {
   switch (op.type) {
     case 'update_bullet':
-      return <>Rewrite bullet</>
+      return (
+        <>
+          Rewrite{' '}
+          {firstWords(
+            content && op.bulletId
+              ? findBulletText(content, op.bulletId)
+              : undefined,
+          ) ?? 'bullet'}
+        </>
+      )
     case 'add_bullet':
-      return <>Add bullet</>
+      return <>Add {firstWords(op.text ?? undefined) ?? 'bullet'}</>
     case 'update_headline':
       return <>Change headline</>
     case 'set_hidden':
