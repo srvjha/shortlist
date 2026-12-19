@@ -49,7 +49,7 @@ export const payments = pgTable(
     subscriptionId: uuid().references(() => subscriptions.id, {
       onDelete: "set null",
     }),
-    provider: paymentProvider().notNull().default("razorpay"),
+    provider: paymentProvider().notNull().default("dodo"),
     // Dodo's checkout session id; older rows hold a Razorpay order id or a Polar checkout id.
     providerCheckoutId: text().notNull(),
     providerPaymentId: text().unique(),
