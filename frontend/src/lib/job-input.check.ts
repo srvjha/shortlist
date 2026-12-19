@@ -23,4 +23,15 @@ assert.deepEqual(jobBody(post), { rawText: post.trim() })
 assert.deepEqual(jobBody('careers.example.com', true), {
   sourceUrl: 'https://careers.example.com',
 })
+// Role lines with a slash or dotted degree stay text: none of these is a web address.
+for (const role of [
+  'B.Tech/M.Tech fresher',
+  'B.Com/BBA graduate for accounts',
+  'Node.js/React developer',
+  'HR executive (M.B.A/PGDM)',
+])
+  assert.deepEqual(jobBody(role), { rawText: role })
+assert.deepEqual(jobBody('naukri.com/job-listings-analyst-123'), {
+  sourceUrl: 'https://naukri.com/job-listings-analyst-123',
+})
 console.log('job-input checks passed')
