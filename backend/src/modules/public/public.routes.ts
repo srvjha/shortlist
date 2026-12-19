@@ -1,8 +1,9 @@
 import type { Request } from "express";
 import { Router } from "express";
+import { env } from "../../config/env.js";
 import { sendData } from "../../lib/http.js";
 import { optionalAuth } from "../../middleware/optional-auth.js";
-import { publicLimiter, sharePasswordLimiter } from "../../middleware/rate-limit.js";
+import { clientIp, fromProxy, publicLimiter, sharePasswordLimiter } from "../../middleware/rate-limit.js";
 import { validated } from "../../middleware/validate.js";
 import { compileOrThrow, pdfFileName, sendPdf, texForVersion } from "../pdfs/pdfs.service.js";
 import { publicProfileResponse, publicResumeParams, publicResumeResponse, publicUserParams } from "./public.schemas.js";
@@ -20,16 +21,20 @@ function decoded(value: string | undefined) {
   }
 }
 
-// The frontend renders share pages server-side, so it forwards the visitor's own details in these headers.
+// The frontend renders share pages server-side, so it forwards the visitor's own details in these headers. They are
+// believed only with the shared secret, so nobody else can inflate views or fake countries.
+// ponytail: without PROXY_SECRET set they are still believed, so share stats keep working where it isn't configured.
 function viewerFrom(req: Request) {
+  const trusted = !env.PROXY_SECRET || fromProxy(req);
+  const forwarded = (name: string) => (trusted ? req.get(name) : undefined);
   return {
     userId: req.user?.id,
-    visitorKey: req.get("x-share-visitor") ?? req.ip ?? "unknown",
-    userAgent: req.get("x-share-user-agent") ?? req.get("user-agent") ?? "",
-    referrer: req.get("x-share-referrer"),
-    country: req.get("cf-ipcountry"),
-    region: req.get("x-share-region"),
-    city: decoded(req.get("x-share-city")),
+    visitorKey: forwarded("x-share-visitor") ?? clientIp(req),
+    userAgent: forwarded("x-share-user-agent") ?? req.get("user-agent") ?? "",
+    referrer: forwarded("x-share-referrer"),
+    country: forwarded("cf-ipcountry"),
+    region: forwarded("x-share-region"),
+    city: decoded(forwarded("x-share-city")),
   };
 }
 
