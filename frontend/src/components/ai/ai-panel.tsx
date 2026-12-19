@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import {
   ArrowLeftIcon,
   ArrowUpIcon,
+  CheckIcon,
   MailIcon,
   PlusIcon,
   RotateCwIcon,
@@ -56,6 +57,7 @@ import {
 import type { ResumeContent, Suggestion } from '@/lib/api/types'
 import { fixInstruction } from '@/lib/ats'
 import { panelStorage } from '@/lib/panel-storage'
+import { cn } from '@/lib/utils'
 import { UpgradeCard } from '@/components/app/upgrade-card'
 import { CoverageReport } from './coverage-report'
 import { FeedbackCard } from './feedback-card'
@@ -241,6 +243,44 @@ const pendingText: Record<SuggestBody['type'], string> = {
   tailor: 'Matching your resume to the job…',
   edit: 'Working on your request…',
   fix_compile: 'Fixing the LaTeX…',
+}
+
+// ponytail: the server doesn't report progress, so the current step is guessed from typical timings (the fact check
+// starts after about 25 s). Send real stages from the server if these drift.
+const tailorSteps = [
+  { label: 'Reading the job', from: 0 },
+  { label: 'Choosing changes', from: 4 },
+  { label: 'Checking facts', from: 25 },
+]
+
+function TailorSteps() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const current = tailorSteps.filter((step) => seconds >= step.from).length - 1
+  return (
+    <ol className="flex flex-col gap-1 text-left">
+      {tailorSteps.map((step, index) => (
+        <li
+          key={step.label}
+          aria-current={index === current ? 'step' : undefined}
+          className={cn(
+            'flex items-center gap-2',
+            index === current && 'font-medium text-foreground',
+          )}
+        >
+          {index < current ? (
+            <CheckIcon className="size-4" />
+          ) : (
+            <span className="size-4" />
+          )}
+          {step.label}
+        </li>
+      ))}
+    </ol>
+  )
 }
 
 // Every tailor asks; chat edits ask at most every 3 days so the question doesn't nag.
@@ -450,7 +490,11 @@ export function AiPanel({
             aria-live="polite"
           >
             <Spinner className="size-6" />
-            <p>{pendingText[suggest.variables.type]}</p>
+            {suggest.variables.type === 'tailor' ? (
+              <TailorSteps />
+            ) : (
+              <p>{pendingText[suggest.variables.type]}</p>
+            )}
             <p className="text-sm">
               This can take a minute or two. If you reload, the result waits for
               you here.
