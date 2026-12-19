@@ -184,6 +184,7 @@ export async function createResume(userId: string, input: z.infer<typeof createR
   const { payload, kind, sourceResumeId } = await resolveSource(userId, input, templateId);
 
   const created = await db.transaction(async (tx) => {
+    await assertResumeQuota(userId, tx);
     const [resume] = await tx
       .insert(resumes)
       .values({

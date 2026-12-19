@@ -91,8 +91,8 @@ export async function runsSince(userId: string, kind: QuotaKind, since: Date, ex
   return row?.value ?? 0;
 }
 
-async function activeResumes(userId: string) {
-  const [row] = await db
+async function activeResumes(userId: string, executor: Executor = db) {
+  const [row] = await executor
     .select({ value: count() })
     .from(resumes)
     .where(and(eq(resumes.userId, userId), isNull(resumes.deletedAt)));
@@ -150,9 +150,12 @@ export async function assertPaidPlan(userId: string, feature: string) {
     throw new AppError(402, "PLAN_REQUIRED", `${feature} is part of Basic and Pro`);
 }
 
-export async function assertResumeQuota(userId: string) {
-  const limit = planLimits[await planOf(userId)].resumes;
-  const used = await activeResumes(userId);
+// Inside the transaction that inserts the resume, pass it as `tx`: a per-user lock then stops two parallel creates
+// from both passing a check that only one should.
+export async function assertResumeQuota(userId: string, tx?: Pick<typeof db, "select" | "execute">) {
+  if (tx) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`resume-quota:${userId}`}))`);
+  const limit = planLimits[await planOf(userId, tx)].resumes;
+  const used = await activeResumes(userId, tx);
   if (used >= limit)
     throw quotaError(
       limit === 1

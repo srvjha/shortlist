@@ -115,6 +115,13 @@ describe("resume cap", () => {
     await expect(assertResumeQuota("user_1")).rejects.toMatchObject({ status: 402, code: "QUOTA_EXCEEDED" });
   });
 
+  it("takes a per-user lock when checked inside the insert's transaction", async () => {
+    state.counts = [0];
+    const execute = vi.fn(async () => undefined);
+    await assertResumeQuota("user_1", { select, execute } as never);
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
   it("doesn't cap paid plans in practice", async () => {
     state.plan = "pro";
     state.counts = [50];
