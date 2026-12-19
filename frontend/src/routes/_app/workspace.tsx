@@ -4,6 +4,7 @@ import { PlusIcon, Trash2Icon } from 'lucide-react'
 import { useState } from 'react'
 import { NewJobForm } from '@/components/ai/ai-panel'
 import { PageHeader } from '@/components/app/page-header'
+import { UpgradeCard } from '@/components/app/upgrade-card'
 import {
   BlankSheet,
   ImportSheet,
@@ -164,17 +165,23 @@ function WorkspacePage() {
               , edited {timeAgo(latest.updatedAt)}
             </p>
           </div>
-          <NewJobForm
-            bare
-            submitLabel="Tailor my resume"
-            onCreated={(jobId) =>
-              navigate({
-                to: '/resumes/$resumeId',
-                params: { resumeId: latest.id },
-                search: { tailor: jobId },
-              })
-            }
-          />
+          {usage?.plan === 'free' &&
+          !usage.ownAiKey &&
+          usage.tailor.used >= usage.tailor.limit ? (
+            <UpgradeCard title="You've used your free tailored resume" />
+          ) : (
+            <NewJobForm
+              bare
+              submitLabel="Tailor my resume"
+              onCreated={(jobId) =>
+                navigate({
+                  to: '/resumes/$resumeId',
+                  params: { resumeId: latest.id },
+                  search: { tailor: jobId },
+                })
+              }
+            />
+          )}
         </section>
       )}
 
