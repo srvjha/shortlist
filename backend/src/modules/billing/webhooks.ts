@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { env } from "../../config/env.js";
 import { db } from "../../db/index.js";
-import { payments, subscriptions, webhookEvents } from "../../db/schema/index.js";
+import { payments, subscriptions, users, webhookEvents } from "../../db/schema/index.js";
 import { NotFoundError } from "../../lib/errors.js";
 import { sendEmail } from "../../lib/email.js";
 import { logger } from "../../lib/logger.js";
@@ -180,6 +180,21 @@ async function onSubscription(tx: Tx, event: Extract<BillingEvent, { type: "subs
     })
     .where(eq(subscriptions.id, row.id));
   await recomputePlan(row.userId, tx);
+
+  if (event.status !== "past_due" || row.status === "past_due") return null;
+  // A renewal that didn't go through would otherwise end the plan with no warning.
+  const [user] = await tx.select({ email: users.email }).from(users).where(eq(users.id, row.userId)).limit(1);
+  if (!user) return null;
+  return () =>
+    void sendEmail({
+      to: [user.email],
+      subject: "Your Shortlist Basic renewal didn't go through",
+      text: [
+        "We couldn't take this month's payment for your Basic plan, so it is on hold.",
+        "Check the card you paid with, or see your plan on your billing page:",
+        `${env.FRONTEND_URL}/billing`,
+      ].join("\n"),
+    }).catch((err: unknown) => logger.error({ err, userId: row.userId }, "Could not email the failed renewal notice"));
 }
 
 // A full refund ends the one-time plan it paid for straight away; a partial one (a goodwill credit) changes nothing.
@@ -245,8 +260,7 @@ async function apply(tx: Tx, event: BillingEvent, raw: unknown) {
     case "refund_failed":
       return onRefundFailed(tx, event, raw);
     case "subscription":
-      await onSubscription(tx, event);
-      return null;
+      return onSubscription(tx, event);
   }
 }
 

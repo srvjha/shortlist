@@ -395,6 +395,16 @@ describe("Pro", () => {
     expect(state.sets).toEqual([]);
   });
 
+  it("emails the user once when a renewal fails and Basic goes on hold", async () => {
+    sendEmail.mockClear();
+    state.selects = [[row("pro", "active")], [{ plan: "pro" }], [{ email: "buyer@example.com" }]];
+    await handleEvents("evt_6", [{ ...event, status: "past_due" }], {});
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: ["buyer@example.com"] }));
+    state.selects = [[row("pro", "past_due")], [{ plan: "pro" }]];
+    await handleEvents("evt_7", [{ ...event, status: "past_due" }], {});
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
   it("doesn't revive a plan already ended here", async () => {
     state.selects = [[row("pro", "expired")]];
     await handleEvents("evt_4", [event], {});
