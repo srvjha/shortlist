@@ -266,6 +266,12 @@ function ResumeEditor({
         }),
       )
     },
+    // A dropped connection, a busy server or a rate limit clears up on its own; a rejected edit doesn't.
+    retry: (count, error) =>
+      count < 3 &&
+      (!(error instanceof ApiError) ||
+        error.status >= 500 ||
+        error.status === 429),
     onMutate: () => setSaveState('saving'),
     onSuccess: (version, payload) => {
       lastSaved.current = payload
@@ -289,6 +295,10 @@ function ResumeEditor({
   })
 
   const draft = JSON.stringify(structured ? content : texSource)
+  const saveError =
+    saveState === 'error'
+      ? (saveProblem(save.error) ?? "your edits couldn't be saved, try again")
+      : null
   useEffect(() => {
     if (draft !== lastSaved.current) setSaveState('unsaved')
   }, [draft])
@@ -296,11 +306,14 @@ function ResumeEditor({
   useDebouncedEffect(
     () => {
       const failed = save.isError && save.variables === draft
+      // An emptied LaTeX source (select all, then paste) is mid-edit, not a resume to save.
+      const emptyTex = !structured && !texSource.trim()
       if (
         draft !== lastSaved.current &&
         !save.isPending &&
         !failed &&
-        !conflict
+        !conflict &&
+        !emptyTex
       )
         save.mutate(draft)
     },
@@ -479,6 +492,7 @@ function ResumeEditor({
       content={content}
       texSource={structured ? null : texSource}
       hasUnsavedChanges={saveState !== 'saved'}
+      saveError={saveError}
       suggestion={suggestion}
       setSuggestion={setSuggestion}
       checkAtsOnOpen={Boolean(ats)}
@@ -514,7 +528,11 @@ function ResumeEditor({
           className="h-9 max-w-xs border-transparent bg-transparent px-2 font-medium shadow-none hover:border-input focus-visible:border-input"
         />
         <div className="hidden sm:block">
-          <SaveStatus state={saveState} problem={saveProblem(save.error)} />
+          <SaveStatus
+            state={saveState}
+            problem={saveProblem(save.error)}
+            onRetry={conflict ? undefined : () => save.mutate(draft)}
+          />
         </div>
         <div className="ml-auto flex items-center gap-2">
           <ToggleGroup
@@ -748,6 +766,7 @@ function ResumeEditor({
         resumeId={resume.id}
         headVersionId={headVersionId}
         hasUnsavedChanges={saveState !== 'saved'}
+        saveError={saveError}
       />
       <ConfirmDialog
         open={conflict}

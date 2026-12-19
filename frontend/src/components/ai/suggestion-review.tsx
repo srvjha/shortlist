@@ -21,6 +21,7 @@ export function SuggestionReview({
   onApplied,
   onDiscard,
   hasUnsavedChanges,
+  saveError,
 }: {
   resumeId: string
   suggestion: Suggestion
@@ -29,6 +30,7 @@ export function SuggestionReview({
   onApplied: () => void
   onDiscard: () => void
   hasUnsavedChanges: boolean
+  saveError?: string | null
 }) {
   const queryClient = useQueryClient()
   const { data: usage } = useQuery(usageQuery)
@@ -188,7 +190,9 @@ export function SuggestionReview({
         )}
         {hasUnsavedChanges && (
           <p className="mt-3 text-xs text-muted-foreground">
-            Saving your edits... Apply is available once they're saved.
+            {saveError
+              ? `Fix this to continue: ${saveError}.`
+              : "Saving your edits... Apply is available once they're saved."}
           </p>
         )}
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
@@ -266,7 +270,9 @@ export function SuggestionReview({
 
       {hasUnsavedChanges && (
         <p className="mb-3 text-xs text-muted-foreground">
-          Saving your edits... Apply is available once they're saved.
+          {saveError
+            ? `Fix this to continue: ${saveError}.`
+            : "Saving your edits... Apply is available once they're saved."}
         </p>
       )}
       <div className="flex items-center gap-2 border-t pt-4">

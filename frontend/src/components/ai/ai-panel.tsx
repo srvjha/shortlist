@@ -272,6 +272,7 @@ export function AiPanel({
   content,
   texSource,
   hasUnsavedChanges,
+  saveError,
   suggestion,
   setSuggestion,
   checkAtsOnOpen = false,
@@ -285,6 +286,8 @@ export function AiPanel({
   content: ResumeContent | null
   texSource: string | null
   hasUnsavedChanges: boolean
+  // Why the latest edits couldn't be saved, when that is what's holding them.
+  saveError?: string | null
   // Owned by the editor so an open suggestion survives the panel remounting between docked and sheet.
   suggestion: Suggestion | null
   setSuggestion: (suggestion: Suggestion | null) => void
@@ -428,8 +431,10 @@ export function AiPanel({
         {hasUnsavedChanges && !reviewing && (
           <Alert className="mb-4">
             <AlertDescription>
-              Your latest edits are still saving. Suggestions use the last saved
-              version.
+              {saveError
+                ? `Your latest edits couldn't be saved: ${saveError}.`
+                : 'Your latest edits are still saving.'}{' '}
+              Suggestions use the last saved version.
             </AlertDescription>
           </Alert>
         )}
@@ -459,6 +464,7 @@ export function AiPanel({
             }}
             onDiscard={() => setSuggestion(null)}
             hasUnsavedChanges={hasUnsavedChanges}
+            saveError={saveError}
           />
         ) : mode === 'fix' && suggest.isError ? (
           <div className="flex flex-col gap-3">
