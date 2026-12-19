@@ -34,4 +34,7 @@ for (const role of [
 assert.deepEqual(jobBody('naukri.com/job-listings-analyst-123'), {
   sourceUrl: 'https://naukri.com/job-listings-analyst-123',
 })
+assert.deepEqual(jobBody('HTTPS://jobs.example.com/1'), {
+  sourceUrl: 'HTTPS://jobs.example.com/1',
+})
 console.log('job-input checks passed')
