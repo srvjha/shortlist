@@ -93,8 +93,12 @@ function EditorRoute() {
   // Autosaves move the head too, so only a head this editor didn't save (restore, AI changes) remounts it.
   const [ownHeads] = useState(() => new Set<string>())
   const [editorKey, setEditorKey] = useState<string | null>(null)
+  // Set while the editor holds edits it hasn't saved. Another tab's head then waits: saving those edits raises the
+  // conflict dialog instead of a remount silently dropping them.
+  const unsaved = useRef(false)
   const head = resume?.headVersionId ?? null
-  if (head && head !== editorKey && !ownHeads.has(head)) setEditorKey(head)
+  if (head && head !== editorKey && !ownHeads.has(head) && !unsaved.current)
+    setEditorKey(head)
 
   if (isPending) {
     return (
@@ -121,6 +125,7 @@ function EditorRoute() {
       aiOpen={aiOpen}
       onAiOpenChange={setAiOpen}
       onSaved={(versionId) => ownHeads.add(versionId)}
+      unsaved={unsaved}
     />
   )
 }
@@ -130,11 +135,13 @@ function ResumeEditor({
   aiOpen,
   onAiOpenChange,
   onSaved,
+  unsaved,
 }: {
   resume: ResumeDetail
   aiOpen: boolean
   onAiOpenChange: (open: boolean) => void
   onSaved: (versionId: string) => void
+  unsaved: React.RefObject<boolean>
 }) {
   useCollapsedSidebar()
   const docked = useMediaQuery('(min-width: 1280px)')
@@ -303,6 +310,9 @@ function ResumeEditor({
   useEffect(() => {
     if (draft !== lastSaved.current) setSaveState('unsaved')
   }, [draft])
+  useEffect(() => {
+    unsaved.current = saveState !== 'saved'
+  }, [saveState])
   // Re-armed when a save settles, so edits made while it was in flight still save; a draft that just failed waits for the next edit.
   useDebouncedEffect(
     () => {
@@ -367,6 +377,7 @@ function ResumeEditor({
     setConflict(false)
     if (loadLatest.current) {
       loadLatest.current = false
+      unsaved.current = false
       // The other head isn't one this editor saved, so the refetch remounts the editor on it.
       queryClient.invalidateQueries({ queryKey: queryKeys.resume(resume.id) })
     } else {
