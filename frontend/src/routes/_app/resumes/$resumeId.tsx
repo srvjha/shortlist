@@ -512,7 +512,7 @@ function ResumeEditor({
     />
   )
 
-  // On phones these sit next to the Edit and Preview tabs, where there's room for them.
+  // On phones these and History sit next to the Edit and Preview tabs, so the name keeps room in the header.
   const templateMenus = (
     <>
       {structured && (
@@ -521,7 +521,7 @@ function ResumeEditor({
             <Button
               variant="outline"
               aria-label={`Template: ${currentTemplate?.name ?? ''}`}
-              className="w-32 justify-between sm:w-40"
+              className="w-28 justify-between sm:w-40"
             >
               <span className="truncate">{currentTemplate?.name}</span>
               <ChevronDownIcon data-icon="inline-end" />
@@ -556,6 +556,24 @@ function ResumeEditor({
         />
       )}
     </>
+  )
+
+  const historyButton = (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="History"
+          onClick={() => setHistoryOpen(true)}
+        >
+          <HistoryIcon />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        Every save is kept. Compare or restore older versions.
+      </TooltipContent>
+    </Tooltip>
   )
 
   return (
@@ -641,21 +659,7 @@ function ResumeEditor({
               </TooltipContent>
             </Tooltip>
           )}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="History"
-                onClick={() => setHistoryOpen(true)}
-              >
-                <HistoryIcon />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              Every save is kept. Compare or restore older versions.
-            </TooltipContent>
-          </Tooltip>
+          {tablet && historyButton}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -717,6 +721,7 @@ function ResumeEditor({
           </TabsList>
         </Tabs>
         {!tablet && templateMenus}
+        {!tablet && historyButton}
       </div>
 
       {wide ? (

@@ -89,7 +89,10 @@ export function DownloadMenu({
             <Button variant="outline" aria-label="Download" disabled={busy}>
               <DownloadIcon data-icon="inline-start" />
               <span className="hidden sm:inline">Download</span>
-              <ChevronDownIcon data-icon="inline-end" />
+              <ChevronDownIcon
+                data-icon="inline-end"
+                className="max-sm:hidden"
+              />
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
