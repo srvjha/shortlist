@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { AppError } from "./lib/errors.js";
 import { createTectonic } from "./lib/latex/tectonic.js";
 
 // Standalone LaTeX compile service. In production it runs in its own container with no app
@@ -49,6 +50,10 @@ const server = createServer(async (req, res) => {
     }
   } catch (err) {
     if (abandoned.signal.aborted) return;
+    if (err instanceof AppError && err.code === "COMPILER_BUSY") {
+      res.writeHead(503).end();
+      return;
+    }
     console.error(err);
     res.writeHead(500).end();
   }

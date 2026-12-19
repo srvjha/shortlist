@@ -3,6 +3,8 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { AppError } from "../errors.js";
+
 // No imports from config/env here: the standalone compiler process must run without app secrets.
 
 const maxLogChars = 1_000_000;
@@ -17,6 +19,8 @@ export type TectonicOptions = {
   // A local bundle folder. Tectonic then never tries the network, which offline waits about 5 s per compile
   // even with --only-cached.
   bundle?: string | undefined;
+  // Compiles allowed to wait for a slot. Past that a request is refused at once instead of queueing into a timeout.
+  maxWaiting?: number;
 };
 export type TectonicResult = { ok: true; pdf: Buffer } | { ok: false; errors: CompileError[] };
 
@@ -61,13 +65,19 @@ export function parseErrors(output: string): CompileError[] {
   return errors.length > 0 ? errors : [{ line: null, message: "LaTeX compilation failed" }];
 }
 
+export const compilerBusy = () =>
+  new AppError(503, "COMPILER_BUSY", "The LaTeX compiler is busy. Try again in a moment.");
+
 export function createTectonic(options: TectonicOptions) {
   let running = 0;
   const waiting: (() => void)[] = [];
 
   // Keeps concurrent compiles bounded so one busy user can't starve the CPU.
   async function withSlot<T>(task: () => Promise<T>): Promise<T> {
-    if (running >= options.concurrency) await new Promise<void>((resolve) => waiting.push(resolve));
+    if (running >= options.concurrency) {
+      if (waiting.length >= (options.maxWaiting ?? 8)) throw compilerBusy();
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    }
     running++;
     try {
       return await task();
