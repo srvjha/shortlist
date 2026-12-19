@@ -9,7 +9,9 @@ import { BULLET_MAX } from "../../schemas/resume-content.js";
 import { unverifiedTerms } from "../suggestions/operations.js";
 import { assertAiQuota } from "../usage/quotas.js";
 
-const githubRepo = /^https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/i;
+// Each part needs a letter or digit, so "." and ".." can't steer the API call (made with our token) to another path.
+const githubRepo =
+  /^https?:\/\/(?:www\.)?github\.com\/([\w.-]*\w[\w.-]*)\/([\w.-]*?\w[\w.-]*?)(?:\.git)?(?:[/?#].*)?$/i;
 
 async function github(path: string, accept = "application/vnd.github+json") {
   const response = await fetch(`https://api.github.com${path}`, {
