@@ -55,7 +55,7 @@ export function SensitiveToggle({
 
 type InputPassthrough = Pick<
   React.ComponentProps<typeof Input>,
-  'autoComplete' | 'inputMode' | 'spellCheck' | 'name' | 'autoCapitalize'
+  'autoComplete' | 'inputMode' | 'spellCheck' | 'name' | 'autoCapitalize' | 'maxLength'
 >
 
 export function TextField({

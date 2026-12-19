@@ -113,6 +113,7 @@ function EntryFields({
           <TextField
             id={id('org')}
             label="Company"
+            maxLength={200}
             value={e.organization}
             onChange={(v) => set({ ...e, organization: v ?? '' })}
             sensitive={e.sensitive}
@@ -121,12 +122,14 @@ function EntryFields({
           <TextField
             id={id('role')}
             label="Role"
+            maxLength={200}
             value={e.role}
             onChange={(v) => set({ ...e, role: v ?? '' })}
           />
           <TextField
             id={id('loc')}
             label="Location"
+            maxLength={200}
             value={e.location}
             placeholder="Bengaluru or Remote"
             onChange={(v) => set({ ...e, location: v })}
@@ -160,6 +163,7 @@ function EntryFields({
           <TextField
             id={id('inst')}
             label="College or school"
+            maxLength={200}
             value={e.institution}
             onChange={(v) => set({ ...e, institution: v ?? '' })}
             className="sm:col-span-2"
@@ -167,6 +171,7 @@ function EntryFields({
           <TextField
             id={id('deg')}
             label="Degree"
+            maxLength={200}
             value={e.degree}
             placeholder="Bachelor of Technology"
             onChange={(v) => set({ ...e, degree: v })}
@@ -174,6 +179,7 @@ function EntryFields({
           <TextField
             id={id('field')}
             label="Field of study"
+            maxLength={200}
             value={e.field}
             placeholder="Computer Science"
             onChange={(v) => set({ ...e, field: v })}
@@ -181,6 +187,7 @@ function EntryFields({
           <TextField
             id={id('score')}
             label="CGPA or percentage"
+            maxLength={20}
             value={e.score}
             placeholder="CGPA: 8.7"
             onChange={(v) => set({ ...e, score: v })}
@@ -188,6 +195,7 @@ function EntryFields({
           <TextField
             id={id('loc')}
             label="Location"
+            maxLength={200}
             value={e.location}
             onChange={(v) => set({ ...e, location: v })}
           />
@@ -218,6 +226,7 @@ function EntryFields({
           <TextField
             id={id('name')}
             label="Project name"
+            maxLength={200}
             value={e.name}
             onChange={(v) => set({ ...e, name: v ?? '' })}
           />
@@ -262,6 +271,7 @@ function EntryFields({
         <TextField
           id={id('title')}
           label="Title"
+          maxLength={400}
           value={e.title}
           placeholder="Smart India Hackathon"
           onChange={(v) => set({ ...e, title: v ?? '' })}
@@ -269,6 +279,7 @@ function EntryFields({
         <TextField
           id={id('sub')}
           label="Detail"
+          maxLength={400}
           value={e.subtitle}
           placeholder="Winner"
           onChange={(v) => set({ ...e, subtitle: v })}
@@ -276,6 +287,7 @@ function EntryFields({
         <TextField
           id={id('date')}
           label="Date"
+          maxLength={40}
           value={e.date}
           placeholder="2025"
           onChange={(v) => set({ ...e, date: v })}
@@ -622,6 +634,7 @@ export function SectionEditor({
       <div className="flex items-center gap-2">
         <Input
           aria-label="Section title"
+          maxLength={60}
           value={section.title}
           onChange={(event) =>
             onChange({ ...section, title: event.target.value })
