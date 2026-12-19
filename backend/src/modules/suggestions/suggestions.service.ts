@@ -180,7 +180,8 @@ ${input.instructions ? `\nThe user adds: ${input.instructions}\n` : ""}
   const flags = await claimFlags(
     {
       userId,
-      sources: redacted.text,
+      // The posting is no evidence about the person, and up to 12,000 characters of it slowed every check.
+      sources: redacted.text.replace(/<job_description>[\s\S]*<\/job_description>/, ""),
       texts: written.map((item) => item.masked),
       resumeId,
       ...(jobId && { jobId }),
@@ -230,25 +231,27 @@ ${input.instructions ? `The user adds: ${input.instructions}\n` : ""}
   });
   const data = redacted.restore(masked);
 
-  // Every LaTeX suggestion is compiled before the user sees it.
-  const compiled = await compileTex(data.texSource);
+  // Every LaTeX suggestion is compiled before the user sees it. A compile fix keeps the content the same, so only
+  // tailoring and edits can add claims; the two checks run side by side.
+  const [compiled, claims] = await Promise.all([
+    compileTex(data.texSource),
+    input.type === "fix_compile"
+      ? []
+      : claimFlags(
+          {
+            userId,
+            sources: redacted.text,
+            texts: [texToText(masked.texSource)],
+            resumeId,
+            ...(jobId && { jobId }),
+          },
+          redacted.restore,
+        ),
+  ]);
   const flags = compiled.ok
     ? []
     : compiled.errors.map((e) => `Does not compile${e.line ? ` (line ${e.line})` : ""}: ${e.message}`);
-  // A compile fix keeps the content the same, so only tailoring and edits can add claims.
-  if (input.type !== "fix_compile") {
-    const [claims] = await claimFlags(
-      {
-        userId,
-        sources: redacted.text,
-        texts: [texToText(masked.texSource)],
-        resumeId,
-        ...(jobId && { jobId }),
-      },
-      redacted.restore,
-    );
-    flags.push(...(claims ?? []));
-  }
+  flags.push(...(claims[0] ?? []));
   const operations: Operation[] = [
     { type: "replace_source", texSource: data.texSource, id: shortId(), reason: data.reason, flags },
   ];
