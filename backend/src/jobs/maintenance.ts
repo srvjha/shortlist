@@ -1,6 +1,9 @@
 import { and, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { env } from "../config/env.js";
 import { db } from "../db/index.js";
 import { aiRuns, resumes, subscriptions, uploads, users } from "../db/schema/index.js";
+import { captureError } from "../lib/analytics.js";
+import { sendEmail } from "../lib/email.js";
 import { logger } from "../lib/logger.js";
 import { storage } from "../lib/storage.js";
 import { recomputePlan } from "../modules/billing/billing.service.js";
@@ -99,12 +102,31 @@ export async function purgeGuestUsers() {
   logger.info({ purged, failed: guests.length - purged }, "Purged guest users");
 }
 
+// The backup container only logs a failure, so a stopped backup would go unnoticed until it's needed.
+export async function checkBackupAge() {
+  if (env.NODE_ENV !== "production") return;
+  const latest = await storage.latest("backups/postgres/");
+  if (latest && Date.now() - latest.modifiedAt.getTime() < 26 * 60 * 60 * 1000) return;
+  const last = latest ? latest.modifiedAt.toISOString() : "none found";
+  logger.error({ last }, "Database backup is overdue");
+  captureError(new Error("Database backup is overdue"), { last });
+  await sendEmail({
+    to: env.ADMIN_EMAILS,
+    subject: "Shortlist database backup is overdue",
+    text: [
+      `The newest backup in R2 (backups/postgres/) is older than 26 hours. Last backup: ${last}.`,
+      "Check the backup service's logs on the VPS: docker compose logs backup",
+    ].join("\n"),
+  });
+}
+
 export const maintenanceTasks = {
   "expire-subscriptions": expireSubscriptions,
   "purge-deleted-resumes": purgeDeletedResumes,
   "purge-old-uploads": purgeOldUploads,
   "purge-compiled-pdfs": purgeCompiledPdfs,
   "purge-guest-users": purgeGuestUsers,
+  "check-backup-age": checkBackupAge,
 } as const;
 
 export type MaintenanceTask = keyof typeof maintenanceTasks;
