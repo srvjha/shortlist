@@ -190,16 +190,19 @@ function checkError(error: unknown) {
   return errorMessage(error)
 }
 
-// The one next step after a result. A pasted job is left for the new-resume page to prefill; sessionStorage
-// survives the login redirect in the same tab.
+// The one next step after a result. The resume text and a pasted job are left for the new-resume page to prefill;
+// sessionStorage survives the login redirect in the same tab.
 function TailorCta({
   signedIn,
+  resume,
   job = '',
 }: {
   signedIn: boolean
+  resume: string
   job?: string
 }) {
   const keepJob = () => {
+    sessionStorage.setItem('shortlist:pending-resume', resume)
     if (job) sessionStorage.setItem('shortlist:pending-job', job)
   }
   return (
@@ -212,8 +215,8 @@ function TailorCta({
       </p>
       <p className="max-w-xl text-muted-foreground">
         {job
-          ? 'Import this resume and the job you pasted comes with it.'
-          : 'Import this resume and add the job you want.'}{' '}
+          ? 'This resume and the job you pasted come with you.'
+          : 'This resume comes with you; add the job you want.'}{' '}
         The AI rewrites it for that job using only what is already in it, and
         you see every change before you keep it.{!signedIn && ' Free to start.'}
       </p>
@@ -405,7 +408,7 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
             check.reset()
           }}
         />
-        <TailorCta signedIn={Boolean(session)} />
+        <TailorCta signedIn={Boolean(session)} resume={text} />
       </section>
     )
   if (check.data)
@@ -453,7 +456,11 @@ export function AtsChecker({ roast = false }: { roast?: boolean }) {
           />
         </div>
         <AiReview text={text} jobDescription={jobDescription.trim()} />
-        <TailorCta signedIn={Boolean(session)} job={jobDescription.trim()} />
+        <TailorCta
+          signedIn={Boolean(session)}
+          resume={text}
+          job={jobDescription.trim()}
+        />
       </section>
     )
 

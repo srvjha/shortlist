@@ -103,6 +103,8 @@ const starts = [
 
 // Set by the ATS checker and Roast my CV before sending someone here.
 const pendingJobKey = 'shortlist:pending-job'
+// Left by the ATS checker, so the resume just checked doesn't have to be uploaded again.
+const pendingResumeKey = 'shortlist:pending-resume'
 
 function NewResumePage() {
   const search = Route.useSearch()
@@ -144,9 +146,11 @@ function NewResumePage() {
   const [job, setJob] = useState('')
   useEffect(() => {
     const pending = sessionStorage.getItem(pendingJobKey)
-    if (!pending) return
+    const resumeText = sessionStorage.getItem(pendingResumeKey)
     sessionStorage.removeItem(pendingJobKey)
-    setJob((current) => current || pending)
+    sessionStorage.removeItem(pendingResumeKey)
+    if (pending) setJob((current) => current || pending)
+    if (resumeText) setPastedText((current) => current || resumeText)
   }, [])
   const typedJob = job.trim()
   // A short single line is a role ("Marketing intern"), not a pasted description or a link.
