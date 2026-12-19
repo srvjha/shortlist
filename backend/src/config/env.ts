@@ -97,7 +97,14 @@ const envSchema = z.object({
   LAUNCH_OFFER_CODE: optionalString,
   LAUNCH_OFFER_PERCENT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(90).optional()),
   LAUNCH_OFFER_MONTHS: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(12).default(1)),
-  LAUNCH_OFFER_ENDS: z.preprocess(emptyAsUnset, z.coerce.date().optional()),
+  // A bare date (2027-01-31) means the end of that day in India, not midnight UTC, which ends the offer 18 hours early.
+  LAUNCH_OFFER_ENDS: z.preprocess(
+    (value) =>
+      typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())
+        ? `${value.trim()}T23:59:59+05:30`
+        : emptyAsUnset(value),
+    z.coerce.date().optional(),
+  ),
 });
 
 const parsed = envSchema

@@ -3,6 +3,8 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { AppError } from "../errors.js";
+
 // No imports from config/env here: the standalone compiler process must run without app secrets.
 
 const maxLogChars = 1_000_000;
@@ -17,6 +19,9 @@ export type TectonicOptions = {
   // A local bundle folder. Tectonic then never tries the network, which offline waits about 5 s per compile
   // even with --only-cached.
   bundle?: string | undefined;
+  // Compiles allowed to wait for a slot; unlimited when unset. Past that a request is refused at once instead of
+  // queueing into a timeout.
+  maxWaiting?: number;
 };
 export type TectonicResult = { ok: true; pdf: Buffer } | { ok: false; errors: CompileError[] };
 
@@ -61,13 +66,31 @@ export function parseErrors(output: string): CompileError[] {
   return errors.length > 0 ? errors : [{ line: null, message: "LaTeX compilation failed" }];
 }
 
+export const compilerBusy = () =>
+  new AppError(503, "COMPILER_BUSY", "The LaTeX compiler is busy. Try again in a moment.");
+
 export function createTectonic(options: TectonicOptions) {
   let running = 0;
   const waiting: (() => void)[] = [];
 
   // Keeps concurrent compiles bounded so one busy user can't starve the CPU.
-  async function withSlot<T>(task: () => Promise<T>): Promise<T> {
-    if (running >= options.concurrency) await new Promise<void>((resolve) => waiting.push(resolve));
+  async function withSlot<T>(signal: AbortSignal | undefined, task: () => Promise<T>): Promise<T> {
+    signal?.throwIfAborted();
+    if (running >= options.concurrency) {
+      if (waiting.length >= (options.maxWaiting ?? Infinity)) throw compilerBusy();
+      await new Promise<void>((resolve, reject) => {
+        const resume = () => {
+          signal?.removeEventListener("abort", abort);
+          resolve();
+        };
+        const abort = () => {
+          waiting.splice(waiting.indexOf(resume), 1);
+          reject(signal?.reason);
+        };
+        waiting.push(resume);
+        signal?.addEventListener("abort", abort, { once: true });
+      });
+    }
     running++;
     try {
       return await task();
@@ -127,7 +150,7 @@ export function createTectonic(options: TectonicOptions) {
   // A signal aborts a compile nobody is waiting for (the editor sent a newer one): dropped from the queue, or
   // killed if it has started, so it never holds a slot a live request needs.
   return async function compile(source: string, signal?: AbortSignal): Promise<TectonicResult> {
-    return withSlot(async () => {
+    return withSlot(signal, async () => {
       signal?.throwIfAborted();
       const dir = await mkdtemp(join(tmpdir(), "rb-tex-"));
       try {

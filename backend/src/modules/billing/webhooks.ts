@@ -1,7 +1,9 @@
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { env } from "../../config/env.js";
 import { db } from "../../db/index.js";
-import { payments, subscriptions, webhookEvents } from "../../db/schema/index.js";
+import { payments, subscriptions, users, webhookEvents } from "../../db/schema/index.js";
 import { NotFoundError } from "../../lib/errors.js";
+import { sendEmail } from "../../lib/email.js";
 import { logger } from "../../lib/logger.js";
 import { cancelSubscription, getSubscription, recomputePlan } from "./billing.service.js";
 import { captureError, track } from "../../lib/analytics.js";
@@ -54,9 +56,22 @@ async function rowOfPayment(tx: Tx, event: Extract<BillingEvent, { type: "paid" 
   return row;
 }
 
+// A failure here keeps billing Basic every month on top of Pro, so an admin is told to cancel it by hand.
 async function stopRunningPro(userId: string) {
   await cancelSubscription(userId).catch((err: unknown) => {
-    if (!(err instanceof NotFoundError)) logger.error({ err, userId }, "Could not cancel Basic after buying Pro");
+    if (err instanceof NotFoundError) return;
+    logger.error({ err, userId }, "Could not cancel Basic after buying Pro");
+    captureError(err, { user_id: userId });
+    sendEmail({
+      to: env.ADMIN_EMAILS,
+      subject: "Cancel Basic by hand: user bought Pro",
+      text: [
+        "A user bought Pro, but cancelling their running Basic subscription at Dodo failed, so it will keep charging.",
+        "Cancel it in the Dodo dashboard (Subscriptions).",
+        "",
+        `User: ${env.FRONTEND_URL}/admin/users/${userId}`,
+      ].join("\n"),
+    }).catch((error: unknown) => logger.error({ err: error, userId }, "Could not email the cancel alert"));
   });
 }
 
@@ -165,6 +180,21 @@ async function onSubscription(tx: Tx, event: Extract<BillingEvent, { type: "subs
     })
     .where(eq(subscriptions.id, row.id));
   await recomputePlan(row.userId, tx);
+
+  if (event.status !== "past_due" || row.status === "past_due") return null;
+  // A renewal that didn't go through would otherwise end the plan with no warning.
+  const [user] = await tx.select({ email: users.email }).from(users).where(eq(users.id, row.userId)).limit(1);
+  if (!user) return null;
+  return () =>
+    void sendEmail({
+      to: [user.email],
+      subject: "Your Shortlist Basic renewal didn't go through",
+      text: [
+        "We couldn't take this month's payment for your Basic plan, so it is on hold.",
+        "Check the card you paid with, or see your plan on your billing page:",
+        `${env.FRONTEND_URL}/billing`,
+      ].join("\n"),
+    }).catch((err: unknown) => logger.error({ err, userId: row.userId }, "Could not email the failed renewal notice"));
 }
 
 // A full refund ends the one-time plan it paid for straight away; a partial one (a goodwill credit) changes nothing.
@@ -230,8 +260,7 @@ async function apply(tx: Tx, event: BillingEvent, raw: unknown) {
     case "refund_failed":
       return onRefundFailed(tx, event, raw);
     case "subscription":
-      await onSubscription(tx, event);
-      return null;
+      return onSubscription(tx, event);
   }
 }
 

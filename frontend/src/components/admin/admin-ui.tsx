@@ -632,24 +632,6 @@ export function RingChart({
   )
 }
 
-// A ratio against its limit; the caller picks a fill that says how good or bad it is.
-export function Meter({ value, color }: { value: number; color: string }) {
-  return (
-    <span
-      aria-hidden
-      className="block h-1.5 w-full overflow-hidden rounded-full bg-muted"
-    >
-      <span
-        className="block h-full rounded-full"
-        style={{
-          width: `${Math.min(100, Math.max(0, value * 100))}%`,
-          backgroundColor: color,
-        }}
-      />
-    </span>
-  )
-}
-
 export function PlanBadge({ plan }: { plan: keyof typeof planLabels }) {
   return (
     <Badge variant={plan === 'free' ? 'secondary' : 'default'}>

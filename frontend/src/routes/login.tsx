@@ -10,7 +10,6 @@ import {
   GoogleIcon,
 } from '@/components/auth/provider-icons'
 import { ThemeToggle } from '@/components/theme-toggle'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { guestLoginEnabled, signIn, useSession } from '@/lib/auth-client'
@@ -42,7 +41,7 @@ const providers = [
 
 type Provider = (typeof providers)[number]['id']
 
-// Sign in with ChatGPT is partner-only for now; it shows as coming soon until OpenAI issues this app a client.
+// Sign in with ChatGPT is partner-only for now; it stays hidden until OpenAI issues this app a client.
 const comingSoon = (provider: Provider) =>
   provider === 'chatgpt' && import.meta.env.VITE_ENABLE_CHATGPT_LOGIN !== 'true'
 
@@ -110,33 +109,35 @@ function LoginPage() {
               <h1 className="text-3xl font-semibold tracking-tight">
                 {isSignup ? 'Create your account' : 'Sign in to ' + site.name}
               </h1>
+              <p className="font-serif text-lg leading-snug lg:hidden">
+                Paste the job. Review the changes. Send the link.
+              </p>
               <p className="text-muted-foreground">
                 {isSignup
                   ? 'Start free. Use an account you already have, no password needed.'
-                  : 'Welcome back. Use the same account you signed up with.'}
+                  : 'Welcome back. New here? The same buttons create your account.'}
               </p>
             </div>
 
             <div className="flex flex-col gap-2">
-              {providers.map((provider) => (
-                <Button
-                  key={provider.id}
-                  variant="outline"
-                  size="lg"
-                  onClick={() => withProvider(provider.id)}
-                  disabled={pending !== null || comingSoon(provider.id)}
-                >
-                  {pending === provider.id ? (
-                    <Spinner data-icon="inline-start" />
-                  ) : (
-                    <provider.icon data-icon="inline-start" />
-                  )}
-                  Continue with {provider.name}
-                  {comingSoon(provider.id) && (
-                    <Badge variant="secondary">Coming soon</Badge>
-                  )}
-                </Button>
-              ))}
+              {providers
+                .filter((provider) => !comingSoon(provider.id))
+                .map((provider) => (
+                  <Button
+                    key={provider.id}
+                    variant="outline"
+                    size="lg"
+                    onClick={() => withProvider(provider.id)}
+                    disabled={pending !== null}
+                  >
+                    {pending === provider.id ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <provider.icon data-icon="inline-start" />
+                    )}
+                    Continue with {provider.name}
+                  </Button>
+                ))}
             </div>
 
             {guestLoginEnabled && (

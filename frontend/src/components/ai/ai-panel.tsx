@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import {
   ArrowLeftIcon,
   ArrowUpIcon,
+  CheckIcon,
   MailIcon,
   PlusIcon,
   RotateCwIcon,
@@ -40,9 +41,9 @@ import {
 } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { useCheckout } from '@/hooks/use-checkout'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api, errorMessage, unwrap } from '@/lib/api/client'
+import { jobBody } from '@/lib/job-input'
 import { useWriteCoverLetter } from '@/hooks/use-write-cover-letter'
 import { aiErrorMessage, upgradeAction } from '@/lib/api/errors'
 import { track } from '@/lib/analytics'
@@ -55,9 +56,9 @@ import {
 } from '@/lib/api/queries'
 import type { ResumeContent, Suggestion } from '@/lib/api/types'
 import { fixInstruction } from '@/lib/ats'
-import { plans } from '@/lib/plans'
 import { panelStorage } from '@/lib/panel-storage'
-import { offerNote, priceNote, priceOf, usePricing } from '@/lib/pricing'
+import { cn } from '@/lib/utils'
+import { UpgradeCard } from '@/components/app/upgrade-card'
 import { CoverageReport } from './coverage-report'
 import { FeedbackCard } from './feedback-card'
 import { SuggestionReview } from './suggestion-review'
@@ -88,14 +89,7 @@ export function NewJobForm({
   useEffect(() => track('job_form_seen', {}), [])
   const create = useMutation({
     mutationFn: () =>
-      unwrap(
-        api.POST('/v1/jobs', {
-          body:
-            kind === 'url'
-              ? { sourceUrl: value.trim() }
-              : { rawText: value.trim() },
-        }),
-      ),
+      unwrap(api.POST('/v1/jobs', { body: jobBody(value, kind === 'url') })),
     onSuccess: (job) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.jobs })
       toast.success(
@@ -251,6 +245,44 @@ const pendingText: Record<SuggestBody['type'], string> = {
   fix_compile: 'Fixing the LaTeX…',
 }
 
+// ponytail: the server doesn't report progress, so the current step is guessed from typical timings (the fact check
+// starts after about 25 s). Send real stages from the server if these drift.
+const tailorSteps = [
+  { label: 'Reading the job', from: 0 },
+  { label: 'Choosing changes', from: 4 },
+  { label: 'Checking facts', from: 25 },
+]
+
+function TailorSteps() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const current = tailorSteps.filter((step) => seconds >= step.from).length - 1
+  return (
+    <ol className="flex flex-col gap-1 text-left">
+      {tailorSteps.map((step, index) => (
+        <li
+          key={step.label}
+          aria-current={index === current ? 'step' : undefined}
+          className={cn(
+            'flex items-center gap-2',
+            index === current && 'font-medium text-foreground',
+          )}
+        >
+          {index < current ? (
+            <CheckIcon className="size-4" />
+          ) : (
+            <span className="size-4" />
+          )}
+          {step.label}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 // Every tailor asks; chat edits ask at most every 3 days so the question doesn't nag.
 function shouldAskFeedback(type: Suggestion['type']) {
   if (type === 'tailor') return true
@@ -272,9 +304,11 @@ export function AiPanel({
   content,
   texSource,
   hasUnsavedChanges,
+  saveError,
   suggestion,
   setSuggestion,
   checkAtsOnOpen = false,
+  tailorOnOpen = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -285,10 +319,13 @@ export function AiPanel({
   content: ResumeContent | null
   texSource: string | null
   hasUnsavedChanges: boolean
+  // Why the latest edits couldn't be saved, when that is what's holding them.
+  saveError?: string | null
   // Owned by the editor so an open suggestion survives the panel remounting between docked and sheet.
   suggestion: Suggestion | null
   setSuggestion: (suggestion: Suggestion | null) => void
   checkAtsOnOpen?: boolean
+  tailorOnOpen?: boolean
 }) {
   const [jobId, setJobId] = useState<string | null>(initialJobId)
   const writeLetter = useWriteCoverLetter()
@@ -394,6 +431,19 @@ export function AiPanel({
     // Only on the first render.
   }, [])
 
+  // Arriving from "Tailor my resume" starts the run once; a reload of the same link doesn't start another.
+  // With no tailors left, the tailor tab already shows the upgrade card instead.
+  useEffect(() => {
+    if (!tailorOnOpen || !initialJobId || !usage) return
+    const startedKey = `auto-tailor:${resumeId}:${initialJobId}`
+    if (panelStorage.getItem(startedKey)) return
+    panelStorage.setItem(startedKey, '1')
+    // If storage is blocked, leave the button available instead of spending quota on every mount.
+    if (!panelStorage.getItem(startedKey)) return
+    if (tailorsLeft !== 0)
+      startSuggestion({ type: 'tailor', jobId: initialJobId })
+  }, [usage])
+
   useEffect(() => {
     if (!open) return
     if (mode === 'fix' && !suggestion && !suggest.isPending)
@@ -428,8 +478,10 @@ export function AiPanel({
         {hasUnsavedChanges && !reviewing && (
           <Alert className="mb-4">
             <AlertDescription>
-              Your latest edits are still saving. Suggestions use the last saved
-              version.
+              {saveError
+                ? `Your latest edits couldn't be saved: ${saveError}.`
+                : 'Your latest edits are still saving.'}{' '}
+              Suggestions use the last saved version.
             </AlertDescription>
           </Alert>
         )}
@@ -440,7 +492,11 @@ export function AiPanel({
             aria-live="polite"
           >
             <Spinner className="size-6" />
-            <p>{pendingText[suggest.variables.type]}</p>
+            {suggest.variables.type === 'tailor' ? (
+              <TailorSteps />
+            ) : (
+              <p>{pendingText[suggest.variables.type]}</p>
+            )}
             <p className="text-sm">
               This can take a minute or two. If you reload, the result waits for
               you here.
@@ -459,6 +515,7 @@ export function AiPanel({
             }}
             onDiscard={() => setSuggestion(null)}
             hasUnsavedChanges={hasUnsavedChanges}
+            saveError={saveError}
           />
         ) : mode === 'fix' && suggest.isError ? (
           <div className="flex flex-col gap-3">
@@ -807,43 +864,5 @@ export function AiPanel({
         {body}
       </SheetContent>
     </Sheet>
-  )
-}
-
-const pro = plans.find((plan) => plan.id === 'pro')!
-
-// Shown in place of the Tailor button or the chat box once a Free account has none left.
-function UpgradeCard({ title }: { title: string }) {
-  const { checkout } = useCheckout()
-  const pricing = usePricing()
-  return (
-    <div className="flex flex-col gap-3 rounded-lg border border-primary/30 bg-primary/5 p-4">
-      <div className="flex flex-col gap-1">
-        <p className="text-sm font-semibold">{title}</p>
-        <p className="text-sm text-muted-foreground">
-          Basic gives you 60 tailored resumes a month and unlimited AI edits,
-          for {priceOf('pro', pricing)} {pro.period}. {priceNote('pro')}
-        </p>
-        {offerNote('pro', pricing) && (
-          <p className="text-sm">
-            <mark className="rounded-[2px] bg-highlight px-1 text-highlight-foreground">
-              {offerNote('pro', pricing)}
-            </mark>
-          </p>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          onClick={() => checkout.mutate('pro')}
-          disabled={checkout.isPending}
-        >
-          {checkout.isPending && <Spinner data-icon="inline-start" />}
-          {pro.cta}
-        </Button>
-        <Button variant="ghost" asChild>
-          <Link to="/billing">See all plans</Link>
-        </Button>
-      </div>
-    </div>
   )
 }

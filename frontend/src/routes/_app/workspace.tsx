@@ -4,6 +4,7 @@ import { PlusIcon, Trash2Icon } from 'lucide-react'
 import { useState } from 'react'
 import { NewJobForm } from '@/components/ai/ai-panel'
 import { PageHeader } from '@/components/app/page-header'
+import { UpgradeCard } from '@/components/app/upgrade-card'
 import {
   BlankSheet,
   ImportSheet,
@@ -152,9 +153,9 @@ function WorkspacePage() {
                 : 'Tailor your resume to a job'}
             </h2>
             <p className="text-muted-foreground">
-              Add the job and your resume opens with the AI ready. It uses only
-              what is already in your resume, and you see every change before
-              you keep it.
+              Add the job and the AI starts tailoring your resume. It uses only
+              what is already in it, and you see every change before you keep
+              it.
             </p>
             <p className="mt-auto truncate pt-2 text-sm text-muted-foreground">
               Using{' '}
@@ -164,17 +165,23 @@ function WorkspacePage() {
               , edited {timeAgo(latest.updatedAt)}
             </p>
           </div>
-          <NewJobForm
-            bare
-            submitLabel="Tailor my resume"
-            onCreated={(jobId) =>
-              navigate({
-                to: '/resumes/$resumeId',
-                params: { resumeId: latest.id },
-                search: { tailor: jobId },
-              })
-            }
-          />
+          {usage?.plan === 'free' &&
+          !usage.ownAiKey &&
+          usage.tailor.used >= usage.tailor.limit ? (
+            <UpgradeCard title="You've used your free tailored resume" />
+          ) : (
+            <NewJobForm
+              bare
+              submitLabel="Tailor my resume"
+              onCreated={(jobId) =>
+                navigate({
+                  to: '/resumes/$resumeId',
+                  params: { resumeId: latest.id },
+                  search: { tailor: jobId },
+                })
+              }
+            />
+          )}
         </section>
       )}
 

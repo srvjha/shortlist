@@ -1,5 +1,6 @@
+import { APIError } from "dodopayments/core/error";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { payments, subscriptions, users } from "../../db/schema/index.js";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
@@ -90,16 +91,25 @@ export async function createCheckout(userId: string, plan: PaidPlan) {
 
   const [user] = await db.select({ email: users.email, name: users.name }).from(users).where(eq(users.id, userId));
   const checkoutId = randomUUID();
-  const session = await startCheckout({
-    checkoutId,
-    userId,
-    email: user!.email,
-    name: user!.name,
-    plan,
-    discountCode: offer?.code,
+  const start = (discountCode?: string) =>
+    startCheckout({ checkoutId, userId, email: user!.email, name: user!.name, plan, discountCode });
+  let discounted = Boolean(offer);
+  // An expired or used-up offer code at Dodo must not stop every checkout; the buyer then sees the list price there.
+  const session = await start(offer?.code).catch((err: unknown) => {
+    if (!offer || !(err instanceof APIError) || ![400, 404, 422].includes(err.status ?? 0)) throw err;
+    const code = err.error && typeof err.error === "object" && "code" in err.error ? err.error.code : null;
+    if (
+      typeof code !== "string" ||
+      !/^(?:invalid_discount_code|discount_(?:code_)?(?:invalid|expired|not_found|usage_limit_exceeded))$/i.test(code)
+    )
+      throw err;
+    logger.error({ err, plan }, "Checkout with the launch offer code failed; retried without it");
+    captureError(err, { user_id: userId, plan, offer_code: offer.code });
+    discounted = false;
+    return start();
   });
   // The paid webhook replaces this with what Dodo actually charged.
-  const amount = offer ? offer[plan] : prices[plan];
+  const amount = offer && discounted ? offer[plan] : prices[plan];
   // Written after the session exists, but before the buyer can reach its page and pay.
   await db.transaction(async (tx) => {
     await tx.insert(subscriptions).values({ id: checkoutId, userId, plan, status: "created", provider: "dodo" });
@@ -144,7 +154,7 @@ export async function cancelSubscription(userId: string) {
       and(
         eq(subscriptions.userId, userId),
         eq(subscriptions.plan, "pro"),
-        eq(subscriptions.status, "active"),
+        inArray(subscriptions.status, ["active", "past_due"]),
         eq(subscriptions.provider, "dodo"),
         isNotNull(subscriptions.providerSubscriptionId),
       ),
@@ -163,11 +173,18 @@ export const REFUND_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 // A refund is for trying the plan and not liking it, not for using it fully and getting the money back.
 export const REFUND_USE_LIMIT = 3;
 
-async function whyNotRefundable(userId: string, since: Date) {
+// A refund done by hand or still waiting on Dodo (refundedAt set, status still captured) counts as the one refund too.
+async function whyNotRefundable(userId: string, since: Date, paymentId: string) {
   const [earlier] = await db
     .select({ id: payments.id })
     .from(payments)
-    .where(and(eq(payments.userId, userId), eq(payments.status, "refunded")))
+    .where(
+      and(
+        eq(payments.userId, userId),
+        ne(payments.id, paymentId),
+        or(eq(payments.status, "refunded"), isNotNull(payments.refundedAt)),
+      ),
+    )
     .limit(1);
   if (earlier) return "Each account can get one refund, and yours has already had one.";
   const [tailored, written] = await Promise.all([
@@ -217,7 +234,7 @@ export async function getRefundQuote(userId: string, now = new Date()) {
     .orderBy(desc(payments.capturedAt))
     .limit(1);
   if (!row) return { quote: null, reason: null, status };
-  const reason = await whyNotRefundable(userId, row.capturedAt!);
+  const reason = await whyNotRefundable(userId, row.capturedAt!, row.id);
   if (reason) return { quote: null, reason, status };
   return {
     quote: {
@@ -281,7 +298,7 @@ export async function requestRefund(userId: string, paymentId: string, now = new
     .where(and(eq(payments.id, paymentId), refundable(userId, now)))
     .returning();
   if (!row) throw new ConflictError("Refunds are available once per payment, within 7 days of paying");
-  const reason = await whyNotRefundable(userId, row.capturedAt!);
+  const reason = await whyNotRefundable(userId, row.capturedAt!, row.id);
   const release = () =>
     db.update(payments).set({ refundedAt: null, updatedAt: keepUpdatedAt }).where(eq(payments.id, row.id));
 
@@ -325,6 +342,13 @@ export async function requestRefund(userId: string, paymentId: string, now = new
     if (!ours && lowBalance(error)) return refundByHand(userId, row, subscription?.providerSubscriptionId);
     if (!ours) {
       await release();
+      // Basic is already cancelled at Dodo by now, so the user must know it won't renew even though no money moved.
+      if (sent && subscription?.providerSubscriptionId)
+        throw new AppError(
+          502,
+          "REFUND_FAILED",
+          "Your plan is cancelled and won't renew, but the refund couldn't be sent. Try again in a moment.",
+        );
       throw error;
     }
     refundId = ours.refund_id;

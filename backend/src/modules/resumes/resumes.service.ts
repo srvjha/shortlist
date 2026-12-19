@@ -1,7 +1,7 @@
 import { and, desc, eq, isNotNull, isNull, lt } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { customTemplates, jobs, resumes, resumeVersions } from "../../db/schema/index.js";
-import { AppError, NotFoundError, ValidationError } from "../../lib/errors.js";
+import { AppError, ConflictError, NotFoundError, ValidationError } from "../../lib/errors.js";
 import { emptyResumeContent, type ResumeContent, resumeContentSchema } from "../../schemas/resume-content.js";
 import { findTemplate } from "../../templates/index.js";
 import { createImport } from "../imports/imports.service.js";
@@ -184,6 +184,7 @@ export async function createResume(userId: string, input: z.infer<typeof createR
   const { payload, kind, sourceResumeId } = await resolveSource(userId, input, templateId);
 
   const created = await db.transaction(async (tx) => {
+    await assertResumeQuota(userId, tx);
     const [resume] = await tx
       .insert(resumes)
       .values({
@@ -304,9 +305,10 @@ export async function createVersion(userId: string, resumeId: string, input: z.i
 
     if (input.kind === "restore") {
       const from = await getVersionRow(resume.id, input.fromVersionId, tx);
-      const payload: VersionPayload = from.content
-        ? { content: resumeContentSchema.parse(from.content) }
-        : { texSource: from.texSource! };
+      const old = from.content ? resumeContentSchema.safeParse(from.content) : null;
+      if (old && !old.success)
+        throw new ConflictError("This version was saved in an older format and can't be restored. Pick a newer one.");
+      const payload: VersionPayload = old ? { content: old.data } : { texSource: from.texSource! };
       // Restoring a version from before a form/LaTeX switch switches the resume back too.
       const mode = from.content ? "structured" : "code";
       if (mode !== resume.mode) await tx.update(resumes).set({ mode }).where(eq(resumes.id, resume.id));

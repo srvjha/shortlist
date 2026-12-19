@@ -5,7 +5,7 @@ import { PDFDocument } from "pdf-lib";
 import { env } from "../../config/env.js";
 import { AppError } from "../errors.js";
 import { storage } from "../storage.js";
-import { type CompileError, createTectonic, makeXetexCompatible } from "./tectonic.js";
+import { type CompileError, compilerBusy, createTectonic, makeXetexCompatible } from "./tectonic.js";
 
 export type { CompileError };
 export type CompileResult =
@@ -31,7 +31,8 @@ async function remoteCompile(tex: string, signal?: AbortSignal) {
     body: tex,
     signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
   }).catch(() => {
-    throw unavailable();
+    // A compile that waited out the timeout means a busy compiler, not a missing one.
+    throw timeout.aborted ? compilerBusy() : unavailable();
   });
   if (response.status === 200) return { ok: true as const, pdf: Buffer.from(await response.arrayBuffer()) };
   if (response.status === 422) {
@@ -39,6 +40,7 @@ async function remoteCompile(tex: string, signal?: AbortSignal) {
     return { ok: false as const, errors: body.errors };
   }
   if (response.status === 413) throw new AppError(413, "PAYLOAD_TOO_LARGE", "The LaTeX source is too large");
+  if (response.status === 503) throw compilerBusy();
   throw unavailable();
 }
 

@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch'
 import { apiUrl } from '@/lib/env'
 import { rememberApiError } from '@/lib/report'
+import { saveProblem } from '@/lib/savable-content'
 import type { paths } from './schema'
 
 export const api = createClient<paths>({
@@ -48,10 +49,24 @@ export function toApiError(
   const body = (error ?? {}) as ErrorBody
   // A gateway answers for the API while it's down, without our error body.
   const gateway = [502, 503, 504].includes(response.status)
+  // The server's "Request validation failed" says nothing a user can act on; the failing field does.
+  const field =
+    body.error?.code === 'VALIDATION_ERROR' && Array.isArray(body.error.details)
+      ? body.error.details[0]?.path
+      : undefined
+  const problem =
+    saveProblem(body.error) ??
+    (field === 'sourceUrl'
+      ? 'enter a full web address for the job'
+      : field === 'title'
+        ? 'enter a valid title'
+        : null)
   const apiError = new ApiError(
     response.status,
     body.error?.code ?? (gateway ? 'UNREACHABLE' : 'UNKNOWN'),
-    body.error?.message ?? (gateway ? UNREACHABLE : fallback),
+    problem
+      ? `Check what you entered: ${problem}.`
+      : (body.error?.message ?? (gateway ? UNREACHABLE : fallback)),
     body.error?.details,
   )
   rememberApiError({

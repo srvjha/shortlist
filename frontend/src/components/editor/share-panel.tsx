@@ -38,6 +38,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api, errorMessage, expectOk, unwrap } from '@/lib/api/client'
+import { upgradeAction } from '@/lib/api/errors'
 import {
   meQuery,
   queryKeys,
@@ -280,7 +281,7 @@ function LinkCard({
         }),
       ),
     onSuccess: refresh,
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), upgradeAction(error)),
   })
   const remove = useMutation({
     mutationFn: () =>
@@ -295,7 +296,7 @@ function LinkCard({
         'Link turned off. Anyone with it now sees a not found page.',
       )
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), upgradeAction(error)),
   })
 
   return (
@@ -532,7 +533,7 @@ function CreateLinkForm({
       }
       onDone()
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), upgradeAction(error)),
   })
 
   return (

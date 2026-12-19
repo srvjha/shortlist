@@ -89,6 +89,8 @@ export async function generateStructured<S extends z.ZodType>(
       messages: [{ role: "user", content }],
       // A hung model call fails here, which records the run as failed and frees its reservation.
       abortSignal: AbortSignal.timeout(input.timeoutMs ?? 90_000),
+      // One retry: the timeout covers every attempt, so the SDK's default two left the last one almost no time.
+      maxRetries: 1,
       // Strict mode makes OpenAI return every field, so output always matches the schema.
       // AI output schemas must therefore use nullable fields, never optional ones.
       providerOptions: { openai: { strictJsonSchema: true } },

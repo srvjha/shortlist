@@ -62,6 +62,7 @@ export function ContentEditor({
             id="basics-name"
             autoComplete="name"
             label="Full name"
+            maxLength={100}
             value={basics.name}
             {...sensitiveProps('name')}
             onChange={(v) => setBasics({ name: v ?? '' })}
@@ -69,6 +70,7 @@ export function ContentEditor({
           <TextField
             id="basics-headline"
             label="Headline"
+            maxLength={200}
             value={basics.headline}
             placeholder="Marketing Analyst"
             onChange={(v) => setBasics({ headline: v })}
@@ -87,6 +89,7 @@ export function ContentEditor({
             autoComplete="tel"
             inputMode="tel"
             label="Phone"
+            maxLength={30}
             type="tel"
             value={basics.phone}
             placeholder="+91 98765 43210"
@@ -95,6 +98,7 @@ export function ContentEditor({
           <TextField
             id="basics-location"
             label="Location"
+            maxLength={200}
             value={basics.location}
             placeholder="Bengaluru"
             onChange={(v) => setBasics({ location: v })}

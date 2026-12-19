@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import multer from "multer";
 import { captureError } from "../lib/analytics.js";
 import { AppError } from "../lib/errors.js";
+import { logger } from "../lib/logger.js";
 import { recordStep, routePattern } from "./request-metrics.js";
 
 function hasType(err: unknown): err is { type: string } {
@@ -26,6 +27,8 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
         err.details.map((issue: { path?: unknown }) => String(issue.path ?? "").replace(/\.\d+(?=\.|$)/g, ".*")),
       );
       recordStep("error_fields", [...fields].join(", ").slice(0, 300));
+      if (err.code === "VALIDATION_ERROR")
+        logger.warn({ code: err.code, fields: [...fields], route: routePattern(req) }, "Request validation failed");
     }
     res.status(err.status).json({
       error: { code: err.code, message: err.message, details: err.details },

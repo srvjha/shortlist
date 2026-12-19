@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ChevronDownIcon, DownloadIcon } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,7 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { errorMessage } from '@/lib/api/client'
+import { ApiError, errorMessage } from '@/lib/api/client'
 import { upgradeAction } from '@/lib/api/errors'
 import { queryKeys, usageQuery } from '@/lib/api/queries'
 import { downloadFile, fetchFile } from '@/lib/download'
@@ -25,9 +26,12 @@ export function DownloadMenu({
   title,
   structured,
   saveFirst,
+  onFixCompile,
 }: {
   resumeId: string
   title: string
+  // LaTeX resumes only: opens the AI fix when a download fails to compile.
+  onFixCompile?: () => void
   structured: boolean
   saveFirst: () => Promise<void>
 }) {
@@ -36,7 +40,11 @@ export function DownloadMenu({
   const pdfsLeft = usage?.pdf
     ? Math.max(0, usage.pdf.limit - usage.pdf.used)
     : null
+  // Saving and compiling can take a while on a busy server, so the wait is shown and a second click ignored.
+  const [busy, setBusy] = useState(false)
   async function download(path: string, extension: string) {
+    setBusy(true)
+    const waiting = toast.loading(`Preparing your ${extension.toUpperCase()}…`)
     try {
       await saveFirst()
       await downloadFile(
@@ -44,8 +52,17 @@ export function DownloadMenu({
         `${title.trim() || 'resume'}.${extension}`,
       )
     } catch (error) {
-      toast.error(errorMessage(error), upgradeAction(error))
+      const compileFailed =
+        error instanceof ApiError && error.code === 'COMPILE_FAILED'
+      toast.error(
+        errorMessage(error),
+        compileFailed && onFixCompile
+          ? { action: { label: 'Fix with AI', onClick: onFixCompile } }
+          : upgradeAction(error),
+      )
     } finally {
+      toast.dismiss(waiting)
+      setBusy(false)
       queryClient.invalidateQueries({ queryKey: queryKeys.usage })
     }
   }
@@ -69,16 +86,22 @@ export function DownloadMenu({
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" aria-label="Download">
+            <Button variant="outline" aria-label="Download" disabled={busy}>
               <DownloadIcon data-icon="inline-start" />
               <span className="hidden sm:inline">Download</span>
-              <ChevronDownIcon data-icon="inline-end" />
+              <ChevronDownIcon
+                data-icon="inline-end"
+                className="max-sm:hidden"
+              />
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent>Save as PDF, LaTeX or JSON</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent
+        align="end"
+        className="w-72 max-w-[calc(100vw-2rem)]"
+      >
         <DropdownMenuGroup>
           {[
             {

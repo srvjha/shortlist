@@ -91,16 +91,16 @@ export async function runsSince(userId: string, kind: QuotaKind, since: Date, ex
   return row?.value ?? 0;
 }
 
-async function activeResumes(userId: string) {
-  const [row] = await db
+async function activeResumes(userId: string, executor: Executor = db) {
+  const [row] = await executor
     .select({ value: count() })
     .from(resumes)
     .where(and(eq(resumes.userId, userId), isNull(resumes.deletedAt)));
   return row?.value ?? 0;
 }
 
-function quotaError(message: string, limit: number, used: number, resetsAt?: Date) {
-  return new AppError(402, "QUOTA_EXCEEDED", message, { limit, used, ...(resetsAt && { resetsAt }) });
+function quotaError(message: string, limit: number, used: number, canUpgrade: boolean, resetsAt?: Date) {
+  return new AppError(402, "QUOTA_EXCEEDED", message, { limit, used, canUpgrade, ...(resetsAt && { resetsAt }) });
 }
 
 export async function assertAiQuota(userId: string, kind: QuotaKind) {
@@ -139,9 +139,10 @@ async function checkQuota(userId: string, kind: QuotaKind, executor: Executor = 
   const allTime = countsForAllTime(plan, kind);
   const used = await usedThisPeriod(userId, kind, allTime, executor);
   if (used < limit) return;
-  if (allTime) throw quotaError(freeLimitMessages[kind]!, limit, used);
+  if (allTime) throw quotaError(freeLimitMessages[kind]!, limit, used, true);
   const what = kind === "letter" ? "AI cover letters" : `${kind} requests`;
-  throw quotaError(`You've used all ${limit} ${what} for this month`, limit, used, periodEnd());
+  const canUpgrade = plan === "free" && kind !== "letter" && planLimits.pro[kind] > limit;
+  throw quotaError(`You've used all ${limit} ${what} for this month`, limit, used, canUpgrade, periodEnd());
 }
 
 // Premium features (extra link controls, detailed analytics) need a paid plan.
@@ -150,9 +151,13 @@ export async function assertPaidPlan(userId: string, feature: string) {
     throw new AppError(402, "PLAN_REQUIRED", `${feature} is part of Basic and Pro`);
 }
 
-export async function assertResumeQuota(userId: string) {
-  const limit = planLimits[await planOf(userId)].resumes;
-  const used = await activeResumes(userId);
+// Inside the transaction that inserts the resume, pass it as `tx`: a per-user lock then stops two parallel creates
+// from both passing a check that only one should.
+export async function assertResumeQuota(userId: string, tx?: Pick<typeof db, "select" | "execute">) {
+  if (tx) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`resume-quota:${userId}`}))`);
+  const plan = await planOf(userId, tx);
+  const limit = planLimits[plan].resumes;
+  const used = await activeResumes(userId, tx);
   if (used >= limit)
     throw quotaError(
       limit === 1
@@ -160,6 +165,7 @@ export async function assertResumeQuota(userId: string) {
         : `You've reached the limit of ${limit} resumes. Delete some you no longer need.`,
       limit,
       used,
+      plan === "free" && planLimits.pro.resumes > limit,
     );
 }
 
@@ -183,6 +189,7 @@ export async function recordPdfDownload(userId: string, versionId: string) {
         `You've used your ${FREE_PDF_DOWNLOADS} free PDF downloads. Basic and Pro include unlimited downloads.`,
         FREE_PDF_DOWNLOADS,
         used,
+        true,
       );
     }
     await tx.insert(pdfDownloads).values({ userId, versionId });

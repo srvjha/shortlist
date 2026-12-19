@@ -12,10 +12,15 @@ const sameSecret = (given: string, secret: string) => {
 // Share and profile pages render on the frontend's server, so every visitor would arrive from its one IP and share
 // one limit. With the shared secret, the frontend passes the visitor's own IP; without it the header is ignored.
 export function clientIp(req: Request, secret = env.PROXY_SECRET) {
-  const given = req.get("x-shortlist-proxy");
   const forwarded = req.get("x-shortlist-client-ip")?.trim().slice(0, 64);
-  if (secret && given && forwarded && sameSecret(given, secret)) return forwarded;
+  if (forwarded && fromProxy(req, secret)) return forwarded;
   return req.ip ?? "unknown";
+}
+
+// True when the request carries the frontend server's shared secret, so headers it forwards can be believed.
+export function fromProxy(req: Request, secret = env.PROXY_SECRET) {
+  const given = req.get("x-shortlist-proxy");
+  return Boolean(secret && given && sameSecret(given, secret));
 }
 
 // ponytail: counts live in this process's memory, which is exact while one API process runs.
