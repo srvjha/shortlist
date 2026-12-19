@@ -251,15 +251,16 @@ function ResumeEditor({
 
   // A save made on a head that another tab or a restore has since moved comes back as a conflict.
   const [conflict, setConflict] = useState(false)
-  const overwrite = useRef(false)
   const loadLatest = useRef(false)
 
   const save = useMutation({
-    mutationFn: (payload: string) => {
-      const baseVersionId = overwrite.current
-        ? undefined
-        : (headVersionId ?? undefined)
-      overwrite.current = false
+    mutationFn: ({
+      payload,
+      baseVersionId,
+    }: {
+      payload: string
+      baseVersionId?: string
+    }) => {
       return unwrap(
         api.POST('/v1/resumes/{resumeId}/versions', {
           params: { path: { resumeId: resume.id } },
@@ -277,14 +278,10 @@ function ResumeEditor({
         }),
       )
     },
-    // A dropped connection, a busy server or a rate limit clears up on its own; a rejected edit doesn't.
+    // Only a rate limit clearly rejected the write. A lost response or 5xx can follow a committed version.
     retry: (count, error) =>
-      count < 3 &&
-      !saveProblem(error) &&
-      (!(error instanceof ApiError) ||
-        error.status >= 500 ||
-        error.status === 429),
-    onSuccess: (version, payload) => {
+      count < 3 && error instanceof ApiError && error.status === 429,
+    onSuccess: (version, { payload }) => {
       lastSaved.current = payload
       if (created) setEditedSinceCreate(true)
       onSaved(version.id)
@@ -308,7 +305,7 @@ function ResumeEditor({
     ? 'saving'
     : draft === lastSaved.current
       ? 'saved'
-      : save.isError && save.variables === draft
+      : save.isError && save.variables.payload === draft
         ? 'error'
         : 'unsaved'
   const saveError =
@@ -321,7 +318,7 @@ function ResumeEditor({
   // Re-armed when a save settles, so edits made while it was in flight still save; a draft that just failed waits for the next edit.
   useDebouncedEffect(
     () => {
-      const failed = save.isError && save.variables === draft
+      const failed = save.isError && save.variables.payload === draft
       // An emptied LaTeX source (select all, then paste) is mid-edit, not a resume to save.
       const emptyTex = !structured && !texSource.trim()
       if (
@@ -331,7 +328,10 @@ function ResumeEditor({
         !conflict &&
         !emptyTex
       )
-        save.mutate(draft)
+        save.mutate({
+          payload: draft,
+          baseVersionId: headVersionId ?? undefined,
+        })
     },
     [draft, save.isPending],
     1500,
@@ -354,11 +354,11 @@ function ResumeEditor({
     const step = flushStep({
       unsaved: draft !== lastSaved.current,
       saving: save.isPending,
-      failed: conflict || (save.isError && save.variables === draft),
+      failed: conflict || (save.isError && save.variables.payload === draft),
     })
     if (step === 'wait') return
     if (step === 'save') {
-      save.mutate(draft)
+      save.mutate({ payload: draft, baseVersionId: headVersionId ?? undefined })
       return
     }
     const waiters = saveWaiters.current
@@ -386,8 +386,7 @@ function ResumeEditor({
       // The other head isn't one this editor saved, so the refetch remounts the editor on it.
       queryClient.invalidateQueries({ queryKey: queryKeys.resume(resume.id) })
     } else {
-      overwrite.current = true
-      save.mutate(draft)
+      save.mutate({ payload: draft })
     }
   }
 
@@ -613,7 +612,11 @@ function ResumeEditor({
           <SaveStatus
             state={saveState}
             problem={saveProblem(save.error)}
-            onRetry={conflict ? undefined : () => save.mutate(draft)}
+            onRetry={
+              save.isError && !conflict
+                ? () => save.mutate(save.variables)
+                : undefined
+            }
           />
         </div>
         <div className="ml-auto flex items-center gap-2">
