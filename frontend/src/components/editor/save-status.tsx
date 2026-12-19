@@ -21,20 +21,25 @@ export function SaveStatus({
       {state === 'saving' && (
         <>
           <Spinner />
-          Saving…
+          <span className="max-sm:sr-only">Saving…</span>
         </>
       )}
       {state === 'saved' && (
         <>
           <CheckIcon className="size-4" />
-          Saved
+          <span className="max-sm:sr-only">Saved</span>
         </>
       )}
-      {state === 'unsaved' && 'Unsaved changes'}
+      {state === 'unsaved' && (
+        <span className="max-sm:sr-only">Unsaved changes</span>
+      )}
       {state === 'error' && (
         <span className="flex items-center gap-1.5 text-destructive">
           <CloudOffIcon className="size-4" />
-          {problem ? `Couldn't save: ${problem}` : "Couldn't save"}
+          <span className="sm:hidden">Not saved</span>
+          <span className="max-sm:sr-only">
+            {problem ? `Couldn't save: ${problem}` : "Couldn't save"}
+          </span>
           {onRetry && (
             <Button
               variant="link"

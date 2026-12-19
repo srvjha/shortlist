@@ -78,7 +78,10 @@ export function DownloadMenu({
         </TooltipTrigger>
         <TooltipContent>Save as PDF, LaTeX or JSON</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent
+        align="end"
+        className="w-72 max-w-[calc(100vw-2rem)]"
+      >
         <DropdownMenuGroup>
           {[
             {

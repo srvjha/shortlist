@@ -139,6 +139,7 @@ function ResumeEditor({
   useCollapsedSidebar()
   const docked = useMediaQuery('(min-width: 1280px)')
   const wide = useMediaQuery('(min-width: 1024px)')
+  const tablet = useMediaQuery('(min-width: 768px)')
   const showAi = docked && aiOpen
   // Panel widths are remembered per browser, separately with and without the AI panel.
   const layout = useDefaultLayout({
@@ -500,6 +501,52 @@ function ResumeEditor({
     />
   )
 
+  // On phones these sit next to the Edit and Preview tabs, where there's room for them.
+  const templateMenus = (
+    <>
+      {structured && (
+        <Popover open={pickingTemplate} onOpenChange={setPickingTemplate}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              aria-label={`Template: ${currentTemplate?.name ?? ''}`}
+              className="w-32 justify-between sm:w-40"
+            >
+              <span className="truncate">{currentTemplate?.name}</span>
+              <ChevronDownIcon data-icon="inline-end" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            className="@container max-h-[min(40rem,80svh)] w-[min(52rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain"
+          >
+            <TemplatePicker
+              value={templateId}
+              onChange={(value) => {
+                setTemplateId(value)
+                update.mutate({ templateId: value })
+                setPickingTemplate(false)
+              }}
+              description="Your content stays the same; only the look changes."
+              options={layoutOptions()}
+              previews={false}
+            />
+          </PopoverContent>
+        </Popover>
+      )}
+      {structured && (
+        <LayoutMenu
+          value={layoutSettings}
+          templateFontSize={currentTemplate?.fontSize ?? 10}
+          onChange={(next) => {
+            setLayoutSettings(next)
+            update.mutate({ layout: next })
+          }}
+        />
+      )}
+    </>
+  )
+
   return (
     <div className="flex h-svh flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
@@ -526,9 +573,9 @@ function ResumeEditor({
             if (!next) setTitle(resume.title)
             else if (next !== resume.title) update.mutate({ title: next })
           }}
-          className="h-9 max-w-xs border-transparent bg-transparent px-2 font-medium shadow-none hover:border-input focus-visible:border-input"
+          className="h-9 max-w-xs min-w-0 text-ellipsis border-transparent bg-transparent px-2 font-medium shadow-none hover:border-input focus-visible:border-input"
         />
-        <div className="hidden sm:block">
+        <div className="shrink-0">
           <SaveStatus
             state={saveState}
             problem={saveProblem(save.error)}
@@ -562,46 +609,7 @@ function ResumeEditor({
               LaTeX
             </ToggleGroupItem>
           </ToggleGroup>
-          {structured && (
-            <Popover open={pickingTemplate} onOpenChange={setPickingTemplate}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  aria-label={`Template: ${currentTemplate?.name ?? ''}`}
-                  className="hidden w-40 justify-between md:flex"
-                >
-                  <span className="truncate">{currentTemplate?.name}</span>
-                  <ChevronDownIcon data-icon="inline-end" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                className="@container max-h-[min(40rem,80svh)] w-[min(52rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain"
-              >
-                <TemplatePicker
-                  value={templateId}
-                  onChange={(value) => {
-                    setTemplateId(value)
-                    update.mutate({ templateId: value })
-                    setPickingTemplate(false)
-                  }}
-                  description="Your content stays the same; only the look changes."
-                  options={layoutOptions()}
-                  previews={false}
-                />
-              </PopoverContent>
-            </Popover>
-          )}
-          {structured && (
-            <LayoutMenu
-              value={layoutSettings}
-              templateFontSize={currentTemplate?.fontSize ?? 10}
-              onChange={(next) => {
-                setLayoutSettings(next)
-                update.mutate({ layout: next })
-              }}
-            />
-          )}
+          {tablet && templateMenus}
           {wide && (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -686,7 +694,7 @@ function ResumeEditor({
         </div>
       </header>
 
-      <div className="flex shrink-0 justify-center border-b py-2 lg:hidden">
+      <div className="flex shrink-0 items-center justify-center gap-2 border-b px-3 py-2 lg:hidden">
         <Tabs
           value={pane}
           onValueChange={(value) => setPane(value as typeof pane)}
@@ -696,6 +704,7 @@ function ResumeEditor({
             <TabsTrigger value="preview">Preview</TabsTrigger>
           </TabsList>
         </Tabs>
+        {!tablet && templateMenus}
       </div>
 
       {wide ? (
