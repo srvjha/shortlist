@@ -438,6 +438,8 @@ export function AiPanel({
     const startedKey = `auto-tailor:${resumeId}:${initialJobId}`
     if (panelStorage.getItem(startedKey)) return
     panelStorage.setItem(startedKey, '1')
+    // If storage is blocked, leave the button available instead of spending quota on every mount.
+    if (!panelStorage.getItem(startedKey)) return
     if (tailorsLeft !== 0)
       startSuggestion({ type: 'tailor', jobId: initialJobId })
   }, [usage])

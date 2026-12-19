@@ -350,14 +350,13 @@ function NewResumePage() {
       return { resume, jobId }
     },
     onSuccess: ({ resume, jobId }) => {
-      const tailor = canTailor ? jobId : undefined
       queryClient.invalidateQueries({ queryKey: ['resumes'] })
       queryClient.invalidateQueries({ queryKey: ['usage'] })
       if (jobId) queryClient.invalidateQueries({ queryKey: queryKeys.jobs })
       navigate({
         to: '/resumes/$resumeId',
         params: { resumeId: resume.id },
-        search: { created: true, ...(tailor && { tailor }) },
+        search: { created: true },
       })
     },
     onError: (error) => {

@@ -19,7 +19,12 @@ export function aiErrorMessage(error: unknown) {
 export function upgradeAction(error: unknown) {
   if (
     !(error instanceof ApiError) ||
-    !['QUOTA_EXCEEDED', 'PLAN_REQUIRED'].includes(error.code)
+    (error.code !== 'PLAN_REQUIRED' &&
+      !(
+        error.code === 'QUOTA_EXCEEDED' &&
+        (error.details as { canUpgrade?: boolean } | undefined)?.canUpgrade ===
+          true
+      ))
   )
     return undefined
   openUpgrade(error.message)

@@ -50,7 +50,13 @@ export function toApiError(
   // A gateway answers for the API while it's down, without our error body.
   const gateway = [502, 503, 504].includes(response.status)
   // The server's "Request validation failed" says nothing a user can act on; the failing field does.
-  const problem = saveProblem(body.error)
+  const problem =
+    saveProblem(body.error) ??
+    (body.error?.code === 'VALIDATION_ERROR' &&
+    Array.isArray(body.error.details) &&
+    body.error.details[0]?.path === 'title'
+      ? 'enter a valid title'
+      : null)
   const apiError = new ApiError(
     response.status,
     body.error?.code ?? (gateway ? 'UNREACHABLE' : 'UNKNOWN'),
