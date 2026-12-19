@@ -24,9 +24,13 @@ function hashText(text: string) {
   return createHash("sha256").update(text.toLowerCase().replace(/\s+/g, " ").trim()).digest("hex");
 }
 
+// ponytail: a short page that asks to sign in is a login wall (LinkedIn, Naukri without a session), not a job. A long
+// wall page still gets through, and a short real posting with a sign-in link is refused; the user can paste the text.
+const loginWall = /\b(sign in|log in|join linkedin|create an account|sign up to)\b/i;
+
 async function fetchJobText(url: string) {
   const text = await readWebPage(url);
-  if (text.length < 200) {
+  if (text.length < 200 || (text.length < 1500 && loginWall.test(text))) {
     throw new AppError(
       422,
       "JOB_URL_UNREADABLE",
