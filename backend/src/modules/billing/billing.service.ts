@@ -90,16 +90,19 @@ export async function createCheckout(userId: string, plan: PaidPlan) {
 
   const [user] = await db.select({ email: users.email, name: users.name }).from(users).where(eq(users.id, userId));
   const checkoutId = randomUUID();
-  const session = await startCheckout({
-    checkoutId,
-    userId,
-    email: user!.email,
-    name: user!.name,
-    plan,
-    discountCode: offer?.code,
+  const start = (discountCode?: string) =>
+    startCheckout({ checkoutId, userId, email: user!.email, name: user!.name, plan, discountCode });
+  let discounted = Boolean(offer);
+  // An expired or used-up offer code at Dodo must not stop every checkout; the buyer then sees the list price there.
+  const session = await start(offer?.code).catch((err: unknown) => {
+    if (!offer) throw err;
+    logger.error({ err, plan }, "Checkout with the launch offer code failed; retried without it");
+    captureError(err, { user_id: userId, plan, offer_code: offer.code });
+    discounted = false;
+    return start();
   });
   // The paid webhook replaces this with what Dodo actually charged.
-  const amount = offer ? offer[plan] : prices[plan];
+  const amount = offer && discounted ? offer[plan] : prices[plan];
   // Written after the session exists, but before the buyer can reach its page and pay.
   await db.transaction(async (tx) => {
     await tx.insert(subscriptions).values({ id: checkoutId, userId, plan, status: "created", provider: "dodo" });
