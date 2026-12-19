@@ -13,6 +13,7 @@ const compile = createTectonic({
   bundle: process.env.TECTONIC_BUNDLE || undefined,
   timeoutMs: Number(process.env.COMPILE_TIMEOUT_MS ?? 20_000),
   concurrency: Number(process.env.COMPILE_CONCURRENCY ?? 2),
+  maxWaiting: Number(process.env.COMPILE_MAX_WAITING ?? 8),
 });
 
 const server = createServer(async (req, res) => {

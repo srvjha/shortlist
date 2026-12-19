@@ -19,7 +19,8 @@ export type TectonicOptions = {
   // A local bundle folder. Tectonic then never tries the network, which offline waits about 5 s per compile
   // even with --only-cached.
   bundle?: string | undefined;
-  // Compiles allowed to wait for a slot. Past that a request is refused at once instead of queueing into a timeout.
+  // Compiles allowed to wait for a slot; unlimited when unset. Past that a request is refused at once instead of
+  // queueing into a timeout.
   maxWaiting?: number;
 };
 export type TectonicResult = { ok: true; pdf: Buffer } | { ok: false; errors: CompileError[] };
@@ -75,7 +76,7 @@ export function createTectonic(options: TectonicOptions) {
   // Keeps concurrent compiles bounded so one busy user can't starve the CPU.
   async function withSlot<T>(task: () => Promise<T>): Promise<T> {
     if (running >= options.concurrency) {
-      if (waiting.length >= (options.maxWaiting ?? 8)) throw compilerBusy();
+      if (waiting.length >= (options.maxWaiting ?? Infinity)) throw compilerBusy();
       await new Promise<void>((resolve) => waiting.push(resolve));
     }
     running++;
