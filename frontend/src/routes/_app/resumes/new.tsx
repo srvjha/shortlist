@@ -39,6 +39,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ApiError, api, errorMessage, unwrap } from '@/lib/api/client'
+import { jobBody } from '@/lib/job-input'
 import {
   customTemplatesQuery,
   profileQuery,
@@ -150,7 +151,7 @@ function NewResumePage() {
   const typedJob = job.trim()
   // A short single line is a role ("Marketing intern"), not a pasted description or a link.
   const jobRole =
-    /^[^\n]{2,60}$/.test(typedJob) && !/^https?:\/\//.test(typedJob)
+    /^[^\n]{2,60}$/.test(typedJob) && 'rawText' in jobBody(typedJob)
       ? typedJob
       : ''
   // Asked after reading a resume when the job box was left empty: confirm the field we guessed, or name a role.
@@ -328,26 +329,16 @@ function NewResumePage() {
         from_review: !typedJob && Boolean(wanted),
       })
       const saveJob = async () =>
-        (
-          await unwrap(
-            api.POST('/v1/jobs', {
-              body: /^https?:\/\/\S+$/.test(wanted)
-                ? { sourceUrl: wanted }
-                : { rawText: wanted },
-            }),
-          )
-        ).id
-      // A blank or LaTeX resume doesn't need the job yet, so a job that can't be read never blocks it.
+        (await unwrap(api.POST('/v1/jobs', { body: jobBody(wanted) }))).id
+      // A job that can't be read never blocks making the resume; it can be added from the editor.
       const jobId = !wanted
         ? undefined
-        : canTailor
-          ? await saveJob()
-          : await saveJob().catch(() => {
-              toast.error(
-                "Couldn't read the job, so it wasn't saved. Add it later from Chat with AI.",
-              )
-              return undefined
-            })
+        : await saveJob().catch((error: unknown) => {
+            toast.error(
+              `The job wasn't added: ${errorMessage(error)} Add it from Chat with AI in the editor.`,
+            )
+            return undefined
+          })
       const resume = await unwrap(
         api.POST('/v1/resumes', { body: { ...body, jobId } }),
       )

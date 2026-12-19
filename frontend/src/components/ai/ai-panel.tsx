@@ -43,6 +43,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useCheckout } from '@/hooks/use-checkout'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api, errorMessage, unwrap } from '@/lib/api/client'
+import { jobBody } from '@/lib/job-input'
 import { useWriteCoverLetter } from '@/hooks/use-write-cover-letter'
 import { aiErrorMessage, upgradeAction } from '@/lib/api/errors'
 import { track } from '@/lib/analytics'
@@ -88,14 +89,7 @@ export function NewJobForm({
   useEffect(() => track('job_form_seen', {}), [])
   const create = useMutation({
     mutationFn: () =>
-      unwrap(
-        api.POST('/v1/jobs', {
-          body:
-            kind === 'url'
-              ? { sourceUrl: value.trim() }
-              : { rawText: value.trim() },
-        }),
-      ),
+      unwrap(api.POST('/v1/jobs', { body: jobBody(value, kind === 'url') })),
     onSuccess: (job) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.jobs })
       toast.success(
