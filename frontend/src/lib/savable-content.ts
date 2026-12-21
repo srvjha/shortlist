@@ -61,7 +61,23 @@ export function splitList(text: string) {
     .filter(Boolean)
 }
 
-class DraftError extends Error {}
+// `reason` is a code for our own records; the message can quote what the user typed.
+class DraftError extends Error {
+  readonly reason: string
+  constructor(message: string, reason: string) {
+    super(message)
+    this.reason = reason
+  }
+}
+
+// Why a save failed, as a code that is safe to record.
+export function saveReason(error: unknown) {
+  if (error instanceof DraftError) return error.reason
+  const code = (error as { code?: unknown } | null)?.code
+  return typeof code === 'string' && /^[A-Za-z_]{1,60}$/.test(code)
+    ? code
+    : 'UNKNOWN'
+}
 
 function textLimit(holder: Record<string, unknown>, key: string) {
   if (key === 'name') return 'items' in holder ? 60 : 'id' in holder ? 200 : 100
@@ -99,13 +115,16 @@ export function savable(
   content: ResumeContent,
   preview = false,
 ): ResumeContent {
-  function problem(message: string) {
-    if (!preview) throw new DraftError(message)
+  function problem(message: string, reason: string) {
+    if (!preview) throw new DraftError(message, reason)
   }
   function clamp(value: string, max: number, field: string) {
     const trimmed = value.trim()
     if (trimmed.length <= max) return value
-    problem(`shorten the ${field} to ${max} characters or fewer`)
+    problem(
+      `shorten the ${field} to ${max} characters or fewer`,
+      `${field}_too_long`,
+    )
     return trimmed.slice(0, max)
   }
   return JSON.parse(
@@ -115,7 +134,10 @@ export function savable(
         let items = value.filter((item) => {
           if (!isEmptyLink(item)) return true
           if (item.label?.trim())
-            problem('add an address for the labelled link')
+            problem(
+              'add an address for the labelled link',
+              'link_without_address',
+            )
           return false
         })
         if (key === 'technologies' || key === 'items') {
@@ -128,13 +150,17 @@ export function savable(
             if (text.length <= max) return item
             problem(
               `"${text.slice(0, 30).trim()}..." is too long for one ${kind} (${text.length} characters, the limit is ${max}). Put a comma between ${plural}, or shorten it`,
+              `${kind}_too_long`,
             )
             return text.slice(0, max)
           })
         }
         const max = arrayLimit(this, key)
         if (max === undefined || items.length <= max) return items
-        problem(`reduce the number of ${key} to ${max} or fewer`)
+        problem(
+          `reduce the number of ${key} to ${max} or fewer`,
+          `too_many_${key}`,
+        )
         return items.slice(0, max)
       }
       if (typeof value !== 'string') return value
@@ -142,21 +168,21 @@ export function savable(
       if (key === 'url') {
         const url = trimmed && withScheme(trimmed)
         if (url && !validUrl(url)) {
-          problem('check the address of your link')
+          problem('check the address of your link', 'link_address')
           return undefined
         }
         return url || undefined
       }
       if (key === 'email') {
         if (trimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-          problem('finish your email address')
+          problem('finish your email address', 'email')
           return undefined
         }
         return trimmed || undefined
       }
       if ((key === 'start' || key === 'end') && trimmed !== 'present') {
         const date = yearMonth(trimmed)
-        if (trimmed && !date) problem('use YYYY or YYYY-MM for dates')
+        if (trimmed && !date) problem('use YYYY or YYYY-MM for dates', 'date')
         return date
       }
       if (key === 'title' && 'type' in this && !trimmed)
