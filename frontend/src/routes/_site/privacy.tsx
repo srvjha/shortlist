@@ -14,7 +14,7 @@ export const Route = createFileRoute('/_site/privacy')({
   component: () => (
     <LegalPage
       title="Privacy policy"
-      updated={new Date('2026-11-07T00:00:00+05:30')}
+      updated={new Date('2026-12-21T00:00:00+05:30')}
     >
       <p>
         A resume holds a lot of personal information. This page explains what{' '}
@@ -35,6 +35,12 @@ export const Route = createFileRoute('/_site/privacy')({
           Problem reports you send: what you wrote, your email, the page you
           were on, your browser and the error you saw. They are emailed to us
           through Resend.
+        </li>
+        <li>
+          What you do in the app while signed in, such as saving, downloading or
+          hitting an error, with dates. We use it to find and fix problems. An
+          AI provider may sum up these steps for us, without your name, email or
+          anything you wrote.
         </li>
         <li>
           Files you upload to import a resume. These are deleted after 30 days.
