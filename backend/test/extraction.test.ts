@@ -96,7 +96,7 @@ describe("normalizeExtraction limits", () => {
           text: null,
           entries: [],
           links: [],
-          groups: [{ name: "Tools", items: ["x".repeat(100), ...Array.from({ length: 50 }, (_, i) => `s${i}`)] }],
+          groups: [{ name: "Tools", items: ["x".repeat(150), ...Array.from({ length: 50 }, (_, i) => `s${i}`)] }],
         },
       ],
     });
@@ -104,7 +104,7 @@ describe("normalizeExtraction limits", () => {
     const [summary, skills] = content.sections;
     expect(summary?.type === "summary" && summary.text).toBe(paragraph.trim());
     expect(skills?.type === "skills" && skills.groups[0]!.items).toHaveLength(40);
-    expect(skills?.type === "skills" && skills.groups[0]!.items[0]).toHaveLength(60);
+    expect(skills?.type === "skills" && skills.groups[0]!.items[0]).toHaveLength(100);
   });
 });
 

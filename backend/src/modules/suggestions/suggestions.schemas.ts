@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SKILL_MAX } from "../../schemas/resume-content.js";
 
 export const suggestionParams = z.object({ resumeId: z.uuid(), suggestionId: z.uuid() });
 
@@ -83,7 +84,7 @@ export const storedSuggestion = z.object({
 const skillItems = z
   .array(z.string())
   .nullable()
-  .transform((items) => items?.slice(0, 40).map((item) => item.trim().slice(0, 60)) ?? null);
+  .transform((items) => items?.slice(0, 40).map((item) => item.trim().slice(0, SKILL_MAX)) ?? null);
 
 // What the model returns for structured resumes.
 export const aiStructuredOutput = z.object({

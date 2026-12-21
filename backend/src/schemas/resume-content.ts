@@ -9,6 +9,7 @@ const endDate = z.union([yearMonth, z.literal("present")]);
 
 // Room for link addresses written inline as [words](url), which don't print.
 export const BULLET_MAX = 1000;
+export const SKILL_MAX = 100;
 
 export const bulletSchema = z.object({
   id,
@@ -84,7 +85,7 @@ const genericEntry = z.object({
 const skillGroup = z.object({
   id,
   name: z.string().trim().max(60),
-  items: z.array(z.string().trim().max(60)).max(40),
+  items: z.array(z.string().trim().max(SKILL_MAX)).max(40),
 });
 
 const sectionBase = {
