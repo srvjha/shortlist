@@ -8554,7 +8554,7 @@ export interface paths {
                                 headline: string;
                                 /** @description 2 or 3 short sentences on what they did and where it went well or wrong */
                                 summary: string;
-                                /** @description One thing the founder could do for this user, or null if nothing is needed */
+                                /** @description One thing the founder can do: write to the user about something specific, or look into an error. Null if nothing is needed */
                                 nextStep: string | null;
                             };
                         };
