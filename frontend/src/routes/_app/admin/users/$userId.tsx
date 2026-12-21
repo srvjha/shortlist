@@ -16,6 +16,7 @@ import {
   displayName,
   templateName,
 } from '@/components/admin/admin-ui'
+import { UserJourney } from '@/components/admin/user-journey'
 import { ConfirmDialog } from '@/components/app/confirm-dialog'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -266,6 +267,8 @@ function UserReport({ data }: { data: AdminUser }) {
         />
         <Stat label="Jobs saved" value={formatNumber(data.jobs)} />
       </StatGrid>
+
+      <UserJourney userId={user.id} />
 
       <Section
         title="This month's limits"

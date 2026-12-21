@@ -62,6 +62,10 @@ export type CreateResumeBody = RequestBody<'/v1/resumes', 'post'>
 export type AdminOverview = ResponseData<'/v1/admin/overview', 'get'>
 export type AdminUserList = ResponseData<'/v1/admin/users', 'get'>
 export type AdminUser = ResponseData<'/v1/admin/users/{userId}', 'get'>
+export type AdminUserJourney = ResponseData<
+  '/v1/admin/users/{userId}/journey',
+  'get'
+>
 export type AdminAi = ResponseData<'/v1/admin/ai', 'get'>
 export type AdminRevenue = ResponseData<'/v1/admin/revenue', 'get'>
 export type AdminPromoCodes = ResponseData<'/v1/admin/promo-codes', 'get'>

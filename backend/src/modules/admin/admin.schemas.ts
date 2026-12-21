@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { analyticsQuery } from "../analytics/analytics.schemas.js";
 import { usageResponse } from "../usage/usage.routes.js";
+import { journeyStatuses } from "./journey.js";
 
 export const adminRangeQuery = analyticsQuery;
 
@@ -88,6 +89,7 @@ export const adminUserListResponse = z.object({
       providers: z.array(z.string()),
       resumes: int,
       aiRuns: int,
+      journey: z.enum(journeyStatuses),
     }),
   ),
   page: int,
@@ -188,6 +190,22 @@ export const adminUserResponse = z.object({
   shareLinks: int,
   shareViews: int,
   jobs: int,
+});
+
+export const adminUserJourneyResponse = z.object({
+  status: z.enum(journeyStatuses),
+  events: z.array(
+    z.object({
+      at: z.date(),
+      until: z.date(),
+      count: int,
+      tone: z.enum(["good", "bad", "neutral"]),
+      text: z.string(),
+      note: z.string().nullable(),
+    }),
+  ),
+  // Older steps left out of the list.
+  hidden: int,
 });
 
 export const updateAdminUserBody = z.object({ suspended: z.boolean() });

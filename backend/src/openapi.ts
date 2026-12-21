@@ -11,6 +11,7 @@ import {
   adminSystemResponse,
   adminTrafficResponse,
   adminApiResponse,
+  adminUserJourneyResponse,
   adminUserListResponse,
   adminUserParams,
   adminUserResponse,
@@ -124,6 +125,8 @@ import {
   suggestionParams,
   suggestionResponse,
 } from "./modules/suggestions/suggestions.schemas.js";
+import { createActivityBody } from "./modules/activity/activity.schemas.js";
+import { journeySummary } from "./modules/admin/journey.service.js";
 import { createReportBody, reportResponse } from "./modules/reports/reports.schemas.js";
 import { templateListResponse } from "./modules/templates/templates.schemas.js";
 import { uploadParams, uploadResponse } from "./modules/uploads/uploads.schemas.js";
@@ -481,6 +484,14 @@ const paths: ZodOpenApiPathsObject = {
     }),
   },
 
+  "/v1/activity": {
+    post: op({
+      summary: "Record a save or download the browser had to stop",
+      tag: "Account",
+      body: createActivityBody,
+      noContent: true,
+    }),
+  },
   "/v1/reports": {
     post: op({
       summary: "Report a problem. Signed-out visitors must include an email.",
@@ -744,6 +755,22 @@ const paths: ZodOpenApiPathsObject = {
       params: adminUserParams,
       body: updateAdminUserBody,
       response: adminUserResponse,
+    }),
+  },
+  "/v1/admin/users/{userId}/journey": {
+    get: op({
+      summary: "What a user did, step by step",
+      tag: "Admin",
+      params: adminUserParams,
+      response: adminUserJourneyResponse,
+    }),
+  },
+  "/v1/admin/users/{userId}/journey-summary": {
+    get: op({
+      summary: "A user's journey summed up by AI",
+      tag: "Admin",
+      params: adminUserParams,
+      response: journeySummary,
     }),
   },
   "/v1/admin/users/{userId}/sessions": {

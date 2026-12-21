@@ -3582,7 +3582,8 @@
                                   "ats_match",
                                   "ats_review",
                                   "project_link",
-                                  "cover_letter"
+                                  "cover_letter",
+                                  "journey_summary"
                                 ]
                               },
                               "status": {
@@ -18837,6 +18838,60 @@
         }
       }
     },
+    "/v1/activity": {
+      "post": {
+        "summary": "Record a save or download the browser had to stop",
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "save_blocked",
+                      "download_blocked"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_]{1,60}$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/reports": {
       "post": {
         "summary": "Report a problem. Signed-out visitors must include an email.",
@@ -24326,6 +24381,16 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "journey": {
+                                "type": "string",
+                                "enum": [
+                                  "stuck",
+                                  "paying",
+                                  "quiet",
+                                  "activated",
+                                  "exploring"
+                                ]
                               }
                             },
                             "required": [
@@ -24343,7 +24408,8 @@
                               "planPaid",
                               "providers",
                               "resumes",
-                              "aiRuns"
+                              "aiRuns",
+                              "journey"
                             ],
                             "additionalProperties": false
                           }
@@ -25796,6 +25862,209 @@
                         "shareLinks",
                         "shareViews",
                         "jobs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/users/{userId}/journey": {
+      "get": {
+        "summary": "What a user did, step by step",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "stuck",
+                            "paying",
+                            "quiet",
+                            "activated",
+                            "exploring"
+                          ]
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string"
+                              },
+                              "until": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "tone": {
+                                "type": "string",
+                                "enum": [
+                                  "good",
+                                  "bad",
+                                  "neutral"
+                                ]
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "until",
+                              "count",
+                              "tone",
+                              "text",
+                              "note"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "hidden": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "events",
+                        "hidden"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/users/{userId}/journey-summary": {
+      "get": {
+        "summary": "A user's journey summed up by AI",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "headline": {
+                          "type": "string",
+                          "description": "At most 6 words, e.g. 'Got stuck, then recovered'"
+                        },
+                        "summary": {
+                          "type": "string",
+                          "description": "2 or 3 short sentences on what they did and where it went well or wrong"
+                        },
+                        "nextStep": {
+                          "description": "One thing the founder can do: write to the user about something specific, or look into an error. Null if nothing is needed",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "headline",
+                        "summary",
+                        "nextStep"
                       ],
                       "additionalProperties": false
                     }

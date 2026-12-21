@@ -12,6 +12,7 @@ import {
   CopyEmail,
   displayName,
 } from '@/components/admin/admin-ui'
+import { JourneyBadge } from '@/components/admin/user-journey'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -252,6 +253,7 @@ function UsersTable({
             <TableRow>
               <TableHead>User</TableHead>
               <TableHead>Plan</TableHead>
+              <TableHead>Journey</TableHead>
               <TableHead>Signs in with</TableHead>
               <TableHead className="text-right">Resumes</TableHead>
               <TableHead className="text-right">AI runs</TableHead>
@@ -295,6 +297,9 @@ function UsersTable({
                     {user.isAnonymous && <Badge variant="outline">Guest</Badge>}
                   </span>
                   <PlanEnds endsAt={user.planEndsAt} paid={user.planPaid} />
+                </TableCell>
+                <TableCell>
+                  <JourneyBadge status={user.journey} />
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {user.providers.map(providerLabel).join(', ') || 'None'}

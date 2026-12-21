@@ -684,6 +684,7 @@ const stepLabels: Record<string, string> = {
   ats_review: 'ATS AI review',
   cover_letter: 'Cover letter',
   project_link: 'Project from a link',
+  journey_summary: 'User summary',
 }
 
 export const stepLabel = (step: string) => stepLabels[step] ?? step

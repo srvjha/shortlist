@@ -1,7 +1,12 @@
 // Run with: node src/lib/savable-content.check.ts
 import assert from 'node:assert/strict'
 import type { ResumeContent } from './api/types'
-import { saveProblem, savable, splitList } from './savable-content.ts'
+import {
+  saveProblem,
+  saveReason,
+  savable,
+  splitList,
+} from './savable-content.ts'
 
 const content = {
   basics: {
@@ -113,6 +118,16 @@ for (const [field, message] of [
 ] as const) {
   assert.throws(() => savable(field as unknown as ResumeContent), message)
 }
+
+// Reasons are recorded, so they never hold what the user typed.
+try {
+  savable({ items: ['Secret '.repeat(20)] } as unknown as ResumeContent)
+  assert.fail('should have thrown')
+} catch (error) {
+  assert.equal(saveReason(error), 'skill_too_long')
+}
+assert.equal(saveReason({ code: 'VERSION_CONFLICT' }), 'VERSION_CONFLICT')
+assert.equal(saveReason(new Error('my text')), 'UNKNOWN')
 
 assert.deepEqual(splitList('Excel, SQL; Tally | Canva • Figma\r\nC++,'), [
   'Excel',

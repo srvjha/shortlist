@@ -2,6 +2,7 @@ import { Router } from "express";
 import { sendData } from "../../lib/http.js";
 import { oneAtATime } from "../../lib/latex/compile.js";
 import { aiLimiter, compileLimiter, publicLetterLimiter } from "../../middleware/rate-limit.js";
+import { recordActivity } from "../activity/activity.service.js";
 import { currentUser, requireAuth } from "../../middleware/require-auth.js";
 import { validated } from "../../middleware/validate.js";
 import { compileOrThrow, pdfFileName, sendPdf } from "../pdfs/pdfs.service.js";
@@ -75,5 +76,6 @@ lettersRouter.get(
     const { tex, name } = await service.letterTex(userId, letter);
     const { pdf, pageCount } = await oneAtATime(userId, () => compileOrThrow(tex));
     sendPdf(res, pdf, pdfFileName(name, letter.title), pageCount, req.query.download);
+    if (req.query.download) void recordActivity({ userId, kind: "downloaded", detail: "a letter PDF" });
   }),
 );

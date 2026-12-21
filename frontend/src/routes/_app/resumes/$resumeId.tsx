@@ -56,7 +56,7 @@ import {
 import { useCollapsedSidebar } from '@/hooks/use-collapsed-sidebar'
 import { useDebouncedEffect } from '@/hooks/use-debounced-effect'
 import { flushStep } from '@/lib/save-flush'
-import { saveProblem, savable } from '@/lib/savable-content'
+import { saveProblem, saveReason, savable } from '@/lib/savable-content'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { usePdfPreview } from '@/hooks/use-pdf-preview'
 import { ApiError, api, errorMessage, unwrap } from '@/lib/api/client'
@@ -253,6 +253,17 @@ function ResumeEditor({
   const [conflict, setConflict] = useState(false)
   const loadLatest = useRef(false)
 
+  // Lets the admin see who got stuck. A save that fails mid-word clears up on its own, so only one still failing
+  // after 20 seconds is recorded, once until something saves again.
+  const saveBlocked = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const recordBlocked = (
+    kind: 'save_blocked' | 'download_blocked',
+    error: unknown,
+  ) =>
+    void api
+      .POST('/v1/activity', { body: { kind, reason: saveReason(error) } })
+      .catch(() => {})
+
   const save = useMutation({
     mutationFn: ({
       payload,
@@ -282,6 +293,8 @@ function ResumeEditor({
     retry: (count, error) =>
       count < 3 && error instanceof ApiError && error.status === 429,
     onSuccess: (version, { payload }) => {
+      clearTimeout(saveBlocked.current)
+      saveBlocked.current = undefined
       lastSaved.current = payload
       if (created) setEditedSinceCreate(true)
       onSaved(version.id)
@@ -297,6 +310,10 @@ function ResumeEditor({
     onError: (error) => {
       if (error instanceof ApiError && error.code === 'VERSION_CONFLICT')
         setConflict(true)
+      saveBlocked.current ??= setTimeout(
+        () => recordBlocked('save_blocked', error),
+        20_000,
+      )
     },
   })
 
@@ -363,6 +380,7 @@ function ResumeEditor({
     }
     const waiters = saveWaiters.current
     saveWaiters.current = []
+    if (step !== 'done') recordBlocked('download_blocked', save.error)
     for (const { resolve, reject } of waiters) {
       if (step === 'done') resolve()
       else

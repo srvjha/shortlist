@@ -347,6 +347,30 @@ export const adminUserQuery = (userId: string) =>
       ),
   })
 
+export const adminUserJourneyQuery = (userId: string) =>
+  queryOptions({
+    queryKey: [...queryKeys.adminUser(userId), 'journey'],
+    queryFn: () =>
+      unwrap(
+        api.GET('/v1/admin/users/{userId}/journey', {
+          params: { path: { userId } },
+        }),
+      ),
+  })
+
+export const adminUserSummaryQuery = (userId: string) =>
+  queryOptions({
+    queryKey: [...queryKeys.adminUser(userId), 'journey-summary'],
+    queryFn: () =>
+      unwrap(
+        api.GET('/v1/admin/users/{userId}/journey-summary', {
+          params: { path: { userId } },
+        }),
+      ),
+    // Each try is an AI call, and the page has its own Try again.
+    retry: false,
+  })
+
 export const aiRunsQuery = queryOptions({
   queryKey: ['me', 'ai-runs'] as const,
   queryFn: () => unwrap(api.GET('/v1/me/ai-runs')),

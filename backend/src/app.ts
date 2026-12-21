@@ -7,6 +7,7 @@ import { env } from "./config/env.js";
 import { auth } from "./lib/auth.js";
 import { paymentWebhookRouter } from "./modules/billing/billing.routes.js";
 import { logger } from "./lib/logger.js";
+import { recordFailures } from "./modules/activity/activity.service.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFound } from "./middleware/not-found.js";
 import { optionalAuth } from "./middleware/optional-auth.js";
@@ -27,6 +28,7 @@ app.use(helmet());
 app.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
 app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url?.startsWith("/health") ?? false } }));
 app.use(requestMetrics);
+app.use(recordFailures);
 
 // Better Auth reads the raw request body, so it is mounted before express.json().
 app.all("/api/auth/*splat", toNodeHandler(auth));
