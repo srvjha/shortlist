@@ -16,6 +16,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { splitList } from '@/lib/savable-content'
 import { cn } from '@/lib/utils'
 
 // Sensitive values are replaced with placeholders before anything is sent to an AI model.
@@ -279,14 +280,21 @@ export function ListField({
         id={id}
         defaultValue={value.join(', ')}
         placeholder={placeholder}
-        onChange={(event) =>
-          onChange(
-            event.target.value
-              .split(',')
-              .map((item) => item.trim())
-              .filter(Boolean),
+        onChange={(event) => onChange(splitList(event.target.value))}
+        onPaste={(event) => {
+          // A one-line input drops line breaks, which would join the items of a pasted list.
+          const text = event.clipboardData.getData('text')
+          if (!/[\r\n]/.test(text.trim())) return
+          event.preventDefault()
+          const input = event.currentTarget
+          input.setRangeText(
+            splitList(text).join(', '),
+            input.selectionStart ?? input.value.length,
+            input.selectionEnd ?? input.value.length,
+            'end',
           )
-        }
+          onChange(splitList(input.value))
+        }}
       />
     </Field>
   )

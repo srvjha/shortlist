@@ -53,6 +53,14 @@ const sectionTitles: Record<string, string | undefined> = {
   links: 'Links',
 }
 
+// People separate skills with whatever their old resume used, not only commas.
+export function splitList(text: string) {
+  return text
+    .split(/[,;|•▪\n]/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
+
 class DraftError extends Error {}
 
 function textLimit(holder: Record<string, unknown>, key: string) {
@@ -110,16 +118,20 @@ export function savable(
             problem('add an address for the labelled link')
           return false
         })
-        if (key === 'technologies' || key === 'items')
-          items = items.map((item) =>
-            typeof item === 'string'
-              ? clamp(
-                  item,
-                  key === 'items' ? 60 : 40,
-                  key === 'items' ? 'skill' : 'technology',
-                )
-              : item,
-          )
+        if (key === 'technologies' || key === 'items') {
+          const [max, kind, plural] =
+            key === 'items'
+              ? [100, 'skill', 'skills']
+              : [40, 'technology', 'technologies']
+          items = items.map((item) => {
+            const text = typeof item === 'string' ? item.trim() : ''
+            if (text.length <= max) return item
+            problem(
+              `"${text.slice(0, 30).trim()}..." is too long for one ${kind} (${text.length} characters, the limit is ${max}). Put a comma between ${plural}, or shorten it`,
+            )
+            return text.slice(0, max)
+          })
+        }
         const max = arrayLimit(this, key)
         if (max === undefined || items.length <= max) return items
         problem(`reduce the number of ${key} to ${max} or fewer`)

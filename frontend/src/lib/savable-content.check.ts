@@ -1,7 +1,7 @@
 // Run with: node src/lib/savable-content.check.ts
 import assert from 'node:assert/strict'
 import type { ResumeContent } from './api/types'
-import { saveProblem, savable } from './savable-content.ts'
+import { saveProblem, savable, splitList } from './savable-content.ts'
 
 const content = {
   basics: {
@@ -56,7 +56,7 @@ const messy = savable(
         id: 's',
         type: 'skills',
         title: '  ',
-        groups: [{ id: 'g', name: 'Tools', items: ['x'.repeat(70)] }],
+        groups: [{ id: 'g', name: 'Tools', items: ['x'.repeat(110)] }],
       },
       {
         id: 'x',
@@ -94,7 +94,7 @@ assert.deepEqual(messy.basics.links, [
   { label: 'L'.repeat(40), url: 'https://a.dev' },
 ])
 assert.equal(messy.sections[0].title, 'Skills')
-assert.equal(messy.sections[0].groups![0].items[0].length, 60)
+assert.equal(messy.sections[0].groups![0].items[0].length, 100)
 const job = messy.sections[1].entries![0]
 assert.equal(job.start, '2025-06')
 assert.equal('end' in job, false)
@@ -104,10 +104,24 @@ for (const [field, message] of [
   [{ links: [{ label: 'Site', url: 'https://' }] }, /address/],
   [{ links: [{ label: 'Site', url: '' }] }, /address/],
   [{ headline: 'a'.repeat(201) }, /200/],
+  [
+    { items: ['Managed campaigns '.repeat(8)] },
+    /"Managed campaigns.*143 characters/,
+  ],
+  [{ technologies: ['t'.repeat(41)] }, /one technology \(41/],
   [{ bullets: Array(21).fill({ text: 'test' }) }, /20/],
 ] as const) {
   assert.throws(() => savable(field as unknown as ResumeContent), message)
 }
+
+assert.deepEqual(splitList('Excel, SQL; Tally | Canva • Figma\r\nC++,'), [
+  'Excel',
+  'SQL',
+  'Tally',
+  'Canva',
+  'Figma',
+  'C++',
+])
 
 const invalid = (path: string) => ({
   code: 'VALIDATION_ERROR',
