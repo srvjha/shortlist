@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { activityRouter } from "./modules/activity/activity.routes.js";
 import { adminRouter } from "./modules/admin/admin.routes.js";
 import { aiKeysRouter } from "./modules/ai-keys/ai-keys.routes.js";
 import { aiRunsRouter } from "./modules/ai-runs/ai-runs.routes.js";
@@ -43,6 +44,7 @@ v1.use(atsRouter);
 v1.use(shareLinksRouter);
 v1.use(analyticsRouter);
 v1.use(publicRouter);
+v1.use(activityRouter);
 v1.use(reportsRouter);
 v1.use(usageRouter);
 v1.use(billingRouter);

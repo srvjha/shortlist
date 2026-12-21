@@ -49,6 +49,7 @@ describe("error details on api_request", () => {
     const { ValidationError } = await import("../src/lib/errors.js");
     sent.length = 0;
     const res = Object.assign(new EventEmitter(), {
+      locals: {},
       statusCode: 200,
       status(code: number) {
         this.statusCode = code;

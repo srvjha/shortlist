@@ -30,6 +30,7 @@ export const aiStep = pgEnum("ai_step", [
   "ats_review",
   "project_link",
   "cover_letter",
+  "journey_summary",
 ]);
 
 // pending: reserved against the quota while the model is still working.

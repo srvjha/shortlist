@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import {
+  activity,
   jobs,
   profiles,
   resumes,
@@ -113,11 +114,12 @@ export async function exportMyData(userId: string) {
         )
         .orderBy(asc(resumeVersions.createdAt))
     : [];
-  const [jobRows, links, uploadRows, subscriptionRows] = await Promise.all([
+  const [jobRows, links, uploadRows, subscriptionRows, activityRows] = await Promise.all([
     db.select().from(jobs).where(eq(jobs.userId, userId)),
     db.select().from(shareLinks).where(eq(shareLinks.userId, userId)),
     db.select().from(uploads).where(eq(uploads.userId, userId)),
     db.select().from(subscriptions).where(eq(subscriptions.userId, userId)),
+    db.select().from(activity).where(eq(activity.userId, userId)).orderBy(asc(activity.createdAt)),
   ]);
   return {
     exportedAt: new Date(),
@@ -130,5 +132,6 @@ export async function exportMyData(userId: string) {
     ),
     uploads: uploadRows,
     subscriptions: subscriptionRows,
+    activity: activityRows,
   };
 }

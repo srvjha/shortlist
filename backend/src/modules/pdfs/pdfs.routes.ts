@@ -2,6 +2,7 @@ import { Router } from "express";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import { oneAtATime } from "../../lib/latex/compile.js";
 import { currentUser, requireAuth } from "../../middleware/require-auth.js";
+import { recordActivity } from "../activity/activity.service.js";
 import { compileLimiter } from "../../middleware/rate-limit.js";
 import { validated } from "../../middleware/validate.js";
 import { resumeParams } from "../resumes/resumes.schemas.js";
@@ -25,7 +26,10 @@ pdfsRouter.get(
 
     const { pdf, pageCount } = await oneAtATime(userId, () => compileOrThrow(texForVersion(resume, version)));
     // Counted only once the PDF exists, so a failed compile never uses up a download.
-    if (req.query.download) await recordPdfDownload(userId, version.id);
+    if (req.query.download) {
+      await recordPdfDownload(userId, version.id);
+      void recordActivity({ userId, kind: "downloaded", detail: "a resume PDF" });
+    }
     sendPdf(res, pdf, pdfFileName(version.content?.basics.name, resume.title), pageCount, req.query.download);
   }),
 );
@@ -44,6 +48,7 @@ pdfsRouter.get(
       .type("application/x-tex")
       .set("Content-Disposition", `attachment; filename="${fileName}"`)
       .send(texForVersion(resume, version));
+    void recordActivity({ userId, kind: "downloaded", detail: "a resume as LaTeX" });
   }),
 );
 
@@ -58,6 +63,7 @@ pdfsRouter.get(
     if (!version?.content) throw new ConflictError("JSON Resume export is only available for structured resumes");
     const fileName = pdfFileName(version.content.basics.name, resume.title).replace(/\.pdf$/, ".json");
     res.set("Content-Disposition", `attachment; filename="${fileName}"`).json(toJsonResume(version.content));
+    void recordActivity({ userId, kind: "downloaded", detail: "a resume as JSON" });
   }),
 );
 

@@ -21,6 +21,7 @@ function isUniqueViolation(err: unknown): boolean {
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
     recordStep("error_code", err.code);
+    res.locals.errorCode = err.code;
     // Which fields failed, with list positions dropped (content.experience.*.url). Never the values sent.
     if (Array.isArray(err.details)) {
       const fields = new Set(
