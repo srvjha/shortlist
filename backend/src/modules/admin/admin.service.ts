@@ -41,7 +41,10 @@ import { storage } from "../../lib/storage.js";
 import { dayKeys } from "../analytics/analytics.service.js";
 import { grantPlan, recomputePlan } from "../billing/billing.service.js";
 import { getUsage } from "../usage/quotas.js";
+import { journeyStatus } from "./journey.js";
+import { journeySignals } from "./journey.service.js";
 import type { getApiReport } from "./posthog.js";
+import { lastActiveOf, outer, planEndsOf, planPaidOf } from "./user-columns.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -71,10 +74,6 @@ function fillDays<K extends string>(
   });
 }
 
-// Drizzle leaves columns unqualified in a select without joins, so inside a correlated subquery a bare
-// "id" binds to the inner table. The outer row's column is always named in full.
-const outer = (table: string, column: string) => sql.raw(`"${table}"."${column}"`);
-
 const providersOf = sql<
   string[]
 >`coalesce((select array_agg(distinct ${accounts.providerId}) from ${accounts} where ${accounts.userId} = ${outer("users", "id")}), '{}')`;
@@ -88,15 +87,6 @@ const customer = (userId: PgColumn) =>
       .from(users)
       .where(inArray(sql`lower(${users.email})`, env.ADMIN_EMAILS)),
   );
-
-// A user's plans that are running now, as recomputePlan sees them. Paid means a captured payment; the rest are
-// free passes from an admin or a promo code.
-const runningPlans = sql`${subscriptions.userId} = ${outer("users", "id")} and ${subscriptions.status} in ('active', 'cancelled', 'past_due') and ${subscriptions.currentPeriodEnd} > now()`;
-const paidFor = sql`exists (select 1 from ${payments} where ${payments.subscriptionId} = ${subscriptions.id} and ${payments.status} = 'captured')`;
-const planEndsOf = sql<Date | null>`(select max(${subscriptions.currentPeriodEnd}) from ${subscriptions} where ${runningPlans})`;
-const planPaidOf = sql<boolean>`exists (select 1 from ${subscriptions} where ${runningPlans} and ${paidFor})`;
-
-const lastActiveOf = sql<Date | null>`(select max(${sessions.updatedAt}) from ${sessions} where ${sessions.userId} = ${outer("users", "id")})`;
 
 export async function getOverview(days: number, timeZone: string) {
   const { now, since, previousSince } = range(days);
@@ -360,6 +350,7 @@ export async function listUsers(query: UserFilters & { page: number }) {
         aiRuns: sql<number>`(select count(*) from ${aiRuns} where ${aiRuns.userId} = ${outer("users", "id")})`.mapWith(
           Number,
         ),
+        signals: journeySignals,
       })
       .from(users)
       .where(where)
@@ -369,8 +360,9 @@ export async function listUsers(query: UserFilters & { page: number }) {
   ]);
 
   return {
-    users: rows.map((row) => ({
+    users: rows.map(({ signals, ...row }) => ({
       ...row,
+      journey: journeyStatus(signals),
       lastActiveAt: row.lastActiveAt ? new Date(row.lastActiveAt) : null,
       planEndsAt: row.planEndsAt ? new Date(row.planEndsAt) : null,
     })),

@@ -14,6 +14,7 @@ import {
   adminSubscriptionParams,
   adminSystemResponse,
   adminTrafficResponse,
+  adminUserJourneyResponse,
   adminUserListResponse,
   adminUserParams,
   adminUserResponse,
@@ -24,6 +25,7 @@ import {
   updateAdminUserBody,
 } from "./admin.schemas.js";
 import * as admin from "./admin.service.js";
+import { getJourney, getJourneySummary, journeySummary } from "./journey.service.js";
 import { getApiReport, getTraffic } from "./posthog.js";
 
 export const adminRouter = Router();
@@ -56,6 +58,21 @@ adminRouter.get(
   "/admin/users/:userId",
   ...validated({ params: adminUserParams }, async (req, res) => {
     sendData(res, adminUserResponse, await admin.getUser(req.params.userId));
+  }),
+);
+
+adminRouter.get(
+  "/admin/users/:userId/journey",
+  ...validated({ params: adminUserParams }, async (req, res) => {
+    sendData(res, adminUserJourneyResponse, await getJourney(req.params.userId));
+  }),
+);
+
+// Apart from the journey, so the steps show at once while the AI writes.
+adminRouter.get(
+  "/admin/users/:userId/journey-summary",
+  ...validated({ params: adminUserParams }, async (req, res) => {
+    sendData(res, journeySummary, await getJourneySummary(req.params.userId));
   }),
 );
 
